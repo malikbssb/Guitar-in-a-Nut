@@ -2,15 +2,15 @@
 // falls away, and how bright it is over time — so a new metronome voice can be
 // named and given an honest tail before trim_clicks.dart cuts it.
 //
-//   dart run tool/probe_click.dart <source.wav|source.aiff>
+//   dart run tool/probe_click.dart <source.wav|source.aiff|source.mp3>
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'audio_input.dart';
 
-void main(List<String> args) {
-  final input = readAudioInput(args.first);
+Future<void> main(List<String> args) async {
+  final input = await readAudioInput(args.first);
   final mono = input.mono;
   final rate = input.sampleRate;
   final n = mono.length;

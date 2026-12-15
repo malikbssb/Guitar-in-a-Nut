@@ -9,24 +9,7 @@ import '../models/chords.dart';
 import '../models/notes.dart';
 import '../widgets/chord_diagram.dart';
 import 'pitch_detector.dart';
-
-/// How far the plucked note sits from what it should be.
-class _Readout {
-  final bool hasPitch;
-  final String letter;
-  final double distance; // semitones, negative means the note is flat
-  final int arrows;
-
-  const _Readout({
-    required this.hasPitch,
-    required this.letter,
-    required this.distance,
-    required this.arrows,
-  });
-
-  bool get inTune => hasPitch && distance.abs() < 0.04;
-  bool get isFlat => distance < 0;
-}
+import 'tuner_readout.dart';
 
 class TunerScreen extends StatefulWidget {
   final Tuning tuning;
@@ -171,30 +154,10 @@ class _TunerScreenState extends State<TunerScreen> {
     return widget.tuning.openMidis;
   }
 
-  _Readout get _readout {
+  TunerReadout get _readout {
     final exact = _exactMidi;
-    if (exact == null) {
-      return const _Readout(
-        hasPitch: false,
-        letter: '-',
-        distance: 0,
-        arrows: 0,
-      );
-    }
-    var best = _targets.first;
-    for (final midi in _targets) {
-      if ((midi - exact).abs() < (best - exact).abs()) best = midi;
-    }
-    final distance = exact - best;
-    final arrows = distance.abs() < 0.04
-        ? 0
-        : math.min(4, math.max(1, distance.abs().ceil()));
-    return _Readout(
-      hasPitch: true,
-      letter: PitchNames.of(exact.round()),
-      distance: distance,
-      arrows: arrows,
-    );
+    if (exact == null) return TunerReadout.silent;
+    return TunerReadout.closestTo(exact, _targets);
   }
 
   String _advice(BuildContext context) {
@@ -282,7 +245,7 @@ class _TunerScreenState extends State<TunerScreen> {
     );
   }
 
-  Widget _panel(ThemeData theme, ColorScheme scheme, _Readout readout) {
+  Widget _panel(ThemeData theme, ColorScheme scheme, TunerReadout readout) {
     return Container(
       padding: const EdgeInsets.fromLTRB(28, 26, 28, 30),
       decoration: BoxDecoration(
@@ -302,7 +265,7 @@ class _TunerScreenState extends State<TunerScreen> {
             style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 18),
-          _Arrows(readout: readout),
+          TunerArrows(readout: readout),
           const SizedBox(height: 4),
           Text(
             readout.hasPitch
@@ -389,74 +352,6 @@ class _StringRow extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// Chevrons whose count grows with the distance, pointing where the pitch has
-/// to go.
-class _Arrows extends StatelessWidget {
-  final _Readout readout;
-
-  const _Arrows({required this.readout});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = !readout.hasPitch
-        ? scheme.onSurfaceVariant
-        : readout.inTune
-        ? const Color(0xFF3FC98A)
-        : const Color(0xFFFF5C5C);
-    final count = readout.arrows;
-    final showNote = readout.hasPitch;
-
-    Widget chevrons(bool pointRight) {
-      if (count == 0) return const SizedBox(width: 30);
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < count; i++)
-            Icon(
-              pointRight
-                  ? Icons.keyboard_arrow_right
-                  : Icons.keyboard_arrow_left,
-              size: 56,
-              color: color,
-            ),
-        ],
-      );
-    }
-
-    return SizedBox(
-      height: 132,
-      // Four chevrons next to a 108 pt letter is wider than a phone, so the
-      // whole readout scales down instead of overflowing.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!readout.isFlat) chevrons(false) else const SizedBox(width: 30),
-            SizedBox(
-              width: 120,
-              child: showNote
-                  ? Text(
-                      readout.letter,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 108,
-                        height: 1.1,
-                        fontWeight: FontWeight.w800,
-                        color: color,
-                      ),
-                    )
-                  : Icon(Icons.music_note, size: 72, color: color),
-            ),
-            if (readout.isFlat) chevrons(true) else const SizedBox(width: 30),
-          ],
-        ),
-      ),
     );
   }
 }

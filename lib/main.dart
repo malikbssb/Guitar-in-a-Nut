@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'accounts/account.dart';
 import 'app_shell.dart';
 import 'audio/click_engine.dart';
 import 'audio/click_samples.dart';
@@ -65,7 +66,11 @@ ThemeData get lightAppTheme => ThemeData(
 );
 
 class GuitarInANutApp extends StatefulWidget {
-  const GuitarInANutApp({super.key});
+  /// The account to show, when the tree is pumped by something that must not
+  /// reach the live database. See [AppShell.book].
+  final AccountBook? book;
+
+  const GuitarInANutApp({super.key, this.book});
 
   @override
   State<GuitarInANutApp> createState() => _GuitarInANutAppState();
@@ -93,6 +98,7 @@ class _GuitarInANutAppState extends State<GuitarInANutApp> {
         lightMode: _lightMode,
         onToggleTheme: _toggleTheme,
         onLang: _setLang,
+        book: widget.book,
       ),
     );
   }
@@ -103,12 +109,14 @@ class AppEntry extends StatefulWidget {
   final bool lightMode;
   final VoidCallback onToggleTheme;
   final ValueChanged<AppLang> onLang;
+  final AccountBook? book;
 
   const AppEntry({
     super.key,
     required this.lightMode,
     required this.onToggleTheme,
     required this.onLang,
+    this.book,
   });
 
   @override
@@ -155,6 +163,7 @@ class _AppEntryState extends State<AppEntry> {
         lightMode: widget.lightMode,
         onToggleTheme: widget.onToggleTheme,
         onLang: widget.onLang,
+        book: widget.book,
       );
     }
 

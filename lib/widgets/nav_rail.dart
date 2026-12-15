@@ -13,6 +13,7 @@ enum AppSection {
   earTraining,
   metronome,
   drumMachine,
+  statistics,
 }
 
 class _RailItem {
@@ -33,6 +34,7 @@ const _items = <_RailItem>[
   _RailItem(AppSection.earTraining, Icon(Icons.hearing), 'EAR TRAINING'),
   _RailItem(AppSection.metronome, MetronomeGlyph(), 'METRONOME'),
   _RailItem(AppSection.drumMachine, SnareGlyph(), 'DRUM MACHINE'),
+  _RailItem(AppSection.statistics, Icon(Icons.insights), 'STATISTICS'),
 ];
 
 /// Hamburger strip that widens into a labelled menu when tapped.
@@ -82,14 +84,24 @@ class NavRail extends StatelessWidget {
                 ),
               ),
             ),
-            for (final item in _items)
-              _RailButton(
-                item: item,
-                expanded: expanded,
-                selected: current == item.section,
-                onSelect: onSelect,
+            // Eight sections do not always fit the height of a phone, and a
+            // rail that cannot be scrolled is a section nobody reaches.
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final item in _items)
+                      _RailButton(
+                        item: item,
+                        expanded: expanded,
+                        selected: current == item.section,
+                        onSelect: onSelect,
+                      ),
+                  ],
+                ),
               ),
-            const Spacer(),
+            ),
           ],
         ),
       ),

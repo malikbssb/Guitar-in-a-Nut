@@ -3,20 +3,23 @@
 A beginner's practice companion for the acoustic and electric guitar, built with **Flutter for the web**.
 Tune with a live microphone pitch detector, learn chord shapes, read the fretboard, write a drum pattern, and test yourself.
 
-School project — no account, no install, and nothing leaves your browser except the audio the tuner listens to.
+School project — no install, and the microphone is read in the browser: the tuner never sends the audio it hears anywhere.
+
+The optional accounts live in a shared database rather than in one browser. One name and one password, and the same account, the same role and the same numbers come back on whatever machine they are opened on.
 
 ## Screens
 
 | Screen | What it does |
 | --- | --- |
-| **Tuner** | Real-time pitch detection from the microphone, with a cents needle and the target note for each string. |
-| **Chords** | 33 chord shapes grouped by the key they fit in, drawn as fret diagrams and demoed against the chosen scale. |
-| **Neck** | Every note of the fretboard, one tap away. Highlights the notes of 8 common scales from any root. |
+| **Tuner** | Real-time pitch detection from the microphone, laid out like a clip-on tuner: a `b` and a `#` at the two ends, the note in the middle, and the arrows filling the side the pitch sits on, pointing back towards the note. |
+| **Chords** | 33 chord shapes grouped by the key they fit in, drawn as fret diagrams and demoed against the chosen scale. A scale list on the same page, with an expander that says what separates a scale from a mode and which of the eight on screen are the seven modes of the major scale. |
+| **Neck** | Every note of the fretboard, one tap away. Highlights the notes of 8 common scales from any root. A zoom switch draws the board twice as large and lets it scroll sideways, which is what keeps the note names readable on a phone. |
 | **Learn** | Short pages answering the questions beginners actually ask, led by a start-here banner that opens the from-scratch plan. |
 | **Quiz** | Pick a level and a length: the round is drawn fresh from the questions that level allows, and Expert types the answer instead of picking one. |
 | **Ear training** | No note names on screen — listen, guess, then read why you were right or wrong. Four modes, the same four levels, and a round of 5 to 20 sounds. |
-| **Metronome** | Set the tempo, count the bar, choose the click sound: kick, tom, snare, cymbal, bell, clap, cowbell and the three hi-hats are real recordings — the drum set cuts, the two cymbals left to ring — and the stick stays synthesised. Beat one can be stressed, louder and a touch higher, or switched off for an even tick. The beats are booked on the browser's audio clock, so a lagging frame cannot push the click off the beat. |
-| **Drum machine** | The same eleven voices as lanes on a grid of sixteen steps — one bar of sixteenth notes. Tap the cells to write a pattern, press Play and it loops on the audio clock while you keep editing it. Add a bar to write a second one, copy or delete what you have, and Play runs the bars in order: the cards above the grid show where each bar's hits fall and which one is sounding. Three starter patterns, and the page opens with the rock beat already written. |
+| **Metronome** | Set the tempo, count the bar, choose the click sound: kick, tom, low tom, snare, cymbal, crash, bell, clap, cowbell and the three hi-hats come off real recordings — the drum set cuts, the two cymbals left to ring — and the stick stays synthesised. The low tom and the crash are another voice's file read back at a slower rate, not two more recordings. Beat one can be stressed, louder and a touch higher, or switched off for an even tick. The beats are booked on the browser's audio clock, so a lagging frame cannot push the click off the beat. |
+| **Drum machine** | The same thirteen voices as lanes on a grid of sixteen steps — one bar of sixteenth notes. Tap the cells to write a pattern; it loops on the audio clock while you keep editing. Two Play buttons: the one by the tempo loops only the bar under the cursor, the one in the bar row runs the whole set in order, and the space bar starts or stops whichever is lit. Add a bar to write a second one, copy or delete what you have: the cards above the grid show where each bar's hits fall and which one is sounding. Three starter patterns, the page opens with the rock beat already written, and up to eight finished sets save on the site under names you choose. |
+| **Statistics** | The shared account. A name and a password make one account for the whole site, and every round you finish in QUIZ or EAR TRAINING is filed under it with its level, its score and the questions you missed. The page reads that back as one accuracy, the round you go back to and what you trip on most. An account the database marks as the teacher gets two cards more: accuracy per level across every player on the site, and a line per player. Saved drum sets stay the player's own — the teacher does not see them. |
 | **From scratch** | The plan a total beginner follows: four things, in order, each with the page that teaches it. It sits on top of LEARN as a banner rather than as another menu entry. |
 | **Theory** | Optional intro page for visitors who want the fundamentals first. |
 
@@ -25,10 +28,15 @@ School project — no account, no install, and nothing leaves your browser excep
 The app ships in **English and French** and in **dark and light** themes, both switchable from the settings button in the corner.
 Only the interface is translated, and the French side is a machine pass nobody has proofread, so the settings sheet says so and points back at English.
 The layout adapts from a phone to a wide desktop window: below 640 px the navigation rail collapses to icons and the tagline drops under the header.
+The space bar starts and stops whatever is running — the metronome click or the drum machine — from any screen.
 
 | Home | Chords | Neck | Quiz |
 | --- | --- | --- | --- |
 | ![Home](shots/h_home.png) | ![Chords](shots/h_chords.png) | ![Neck](shots/h_neck.png) | ![Quiz](shots/h_quiz.png) |
+
+| Neck with a scale | Neck, 24 frets | Neck, zoomed | |
+| --- | --- | --- | --- |
+| ![Neck scale](shots/h_neck-scale.png) | ![Neck 24 frets](shots/h_neck24.png) | ![Neck zoomed](shots/h_neck-zoom.png) | |
 
 | Ear training | Metronome | Drum machine | Learn |
 | --- | --- | --- | --- |
@@ -41,6 +49,10 @@ The layout adapts from a phone to a wide desktop window: below 640 px the naviga
 | French | | | |
 | --- | --- | --- | --- |
 | ![French](shots/h_fr-home.png) | | | |
+
+| Statistics | Saved beats on the machine |
+| --- | --- |
+| ![Statistics](shots/h_stats.png) | ![Saved beats](shots/h_drum-slots.png) |
 
 
 ## Tunings
@@ -102,36 +114,75 @@ flutter build web --release
 
 The output of `flutter build web` is a static site that can be hosted anywhere.
 
+## Shared database
+
+The accounts, the rounds and the saved beats live in a Supabase project. Nothing has to be installed for that: the app ships with one project's address and publishable key, and both are readable in the bundle because the publishable key alone can see no table at all — every row is closed until a signed-in token asks for it.
+
+To put the site on a project of your own:
+
+1. Create the project, then in **Authentication** turn *Confirm email* off and set the minimum password length to **6**. The app has no emails, so a username is dressed in one that nothing is ever sent to (`ana@accounts.guitarinanut.app`), and confirmation would lock everyone out.
+2. Open **SQL Editor > New query**, paste all of `supabase/schema.sql`, and run it. That writes the three tables, the row policies, the triggers and the grants.
+3. Build against it:
+
+```bash
+flutter build web --release \
+  --dart-define=SUPABASE_URL=https://your-project.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=sb_publishable_...
+```
+
+4. Make an account in the app, then hand it the teacher role in the dashboard — the only way a role is ever set, since the API refuses to move one:
+
+```sql
+update public.profiles set role = 'admin' where username = 'Ana';
+```
+
+The secret key is never in this repository and never in the bundle; it only ever belongs in the dashboard.
+
 ## Project layout
 
 ```
 assets/
-  clicks/                the ten recorded drum voices, 9–88 KB
+  clicks/                the eleven recorded drum files, 9–88 KB
 lib/
   main.dart              theme, app root, intro and theory entry
   app_shell.dart         header, navigation rail, section switching
+  accounts/              the signed-in account and its role, and the book that tells every page when either changes
   audio/                 plucked-string audio, the metronome and drum-machine Web Audio clocks (web + stub)
   chords/                chord list screen
-  drum/                  the step-sequencer grid, the bars of a song and its three starter patterns
+  drum/                  the step-sequencer grid, the bar strip, the bars of a song, its three starter patterns and the saved sets
   l10n/                  English and French strings
-  learn/                 beginner lessons
+  learn/                 beginner lessons: the page blocks, then the pages in groups of three
   metronome/             the click screen: tempo, bar length, voice chips
   models/                notes, tunings, chords, scales
   neck/                  fretboard map with scale highlighting
-  quiz/                  quiz and ear-training screens, data and difficulty levels
+  quiz/                  quiz and ear-training screens, difficulty levels, the generated question pools
   roadmap/               the from-scratch plan, opened from the LEARN banner
   start/                 the beginner-or-not entry screen
+  stats/                 the quiz log behind the rounds, and the statistics screen
+  store/                 the one door to the shared database, the browser's own storage for the sign-in token, and the stand-in database the tests and the screenshots run on
   tuner/                 microphone pitch detector and tuner screen
   widgets/               nav rail, its drawn snare, metronome and neck glyphs, chord diagram, settings and theme buttons
 shots/                   screenshots used above
-test/                    widget tests
-tool/                    audio_input.dart reads a WAV or AIFF one-shot,
+supabase/
+  schema.sql             the tables, the row policies and the grants: pasted once into the dashboard's SQL editor, and the whole of the server side
+test/                    widget tests, one file per area (models, audio, shell, tuner,
+                         chords and neck, quiz, ear training, learn, metronome, drum
+                         machine, accounts and statistics)
+                         sharing helpers.dart, plus the i18n guard
+tool/                    audio_input.dart reads a WAV, AIFF or mp3 one-shot
+                         (decode_mp3.dart borrows Chrome's decoder for the last),
                          trim_clicks.dart cuts it to a click,
                          probe_click.dart measures a new sample before it is named
 ```
 
-`lib/preview.dart` and `serve_preview.dart` are development-only helpers that render a single screen headlessly so the `shots/` screenshots can be captured; they are not part of the app.
+`lib/preview.dart`, `serve_preview.dart` and `capture_shots.dart` are development-only helpers: the first renders a single screen headlessly, the second serves that build, and the third drives a headless Chrome through the DevTools protocol to write the `shots/` images. They are not part of the app.
+
+```bash
+flutter build web --target lib/preview.dart --output build/preview
+dart run serve_preview.dart build/preview 8099   # in one terminal
+dart run capture_shots.dart                       # in another
+```
 
 ## Stack
 
-Flutter 3.47 (stable) on Dart 3.13.7, with `record` ^7.1.2 for microphone capture, `web` ^1.1.1 for the browser APIs and `flutter_lints` ^6.0.0 for the analysis rules. No backend, no analytics.
+Flutter 3.47 (stable) on Dart 3.13.7, with `record` ^7.1.2 for microphone capture, `web` ^1.1.1 for the browser APIs, `http` ^1.6.0 for the calls to the shared database and `flutter_lints` ^6.0.0 for the analysis rules. No analytics and no tracking: the only server is the Supabase project described above, and `supabase/schema.sql` is the whole of it.

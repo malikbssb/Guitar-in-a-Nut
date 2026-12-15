@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../audio/click_engine.dart';
 import '../audio/click_voice.dart';
 import '../l10n/strings.dart';
+import '../widgets/chip_row.dart';
+import 'beat_dots.dart';
 
 /// The metronome: a tempo, a bar length, and whichever click the player
 /// hears best. The beats are booked by [click_engine], which runs them on the
@@ -12,13 +14,14 @@ class MetronomeScreen extends StatefulWidget {
   const MetronomeScreen({super.key});
 
   @override
-  State<MetronomeScreen> createState() => _MetronomeScreenState();
+  State<MetronomeScreen> createState() => MetronomeScreenState();
 }
 
-class _MetronomeScreenState extends State<MetronomeScreen> {
+class MetronomeScreenState extends State<MetronomeScreen> {
   static const int _minBpm = 40;
   static const int _maxBpm = 240;
   static const List<int> _beats = [2, 3, 4, 5, 6, 7, 12];
+  static const List<int> _tempoPresets = [60, 80, 100, 120, 160];
 
   /// Bars to play before stopping; null runs until the player says so.
   static const List<int?> _runs = [1, 2, 4, 8, null];
@@ -77,6 +80,16 @@ class _MetronomeScreenState extends State<MetronomeScreen> {
     }
   }
 
+  /// What the space bar does: the same Start and Stop the button is, since a
+  /// metronome held mid-bar is only ever stopped, never resumed in place.
+  void togglePlay() {
+    if (_running) {
+      _stop();
+    } else {
+      _start();
+    }
+  }
+
   void _setBpm(int bpm) {
     final next = bpm.clamp(_minBpm, _maxBpm);
     if (next == _bpm) return;
@@ -92,10 +105,28 @@ class _MetronomeScreenState extends State<MetronomeScreen> {
     _start();
   }
 
+  void _setBeats(int beats) {
+    setState(() {
+      _beatsPerBar = beats;
+      _current = -1;
+    });
+    _restartIfRunning();
+  }
+
+  void _setBars(int? bars) {
+    setState(() => _bars = bars);
+    _restartIfRunning();
+  }
+
+  void _setVoice(ClickVoice voice) {
+    setState(() => _voice = voice);
+    setClickVoice(voice);
+    previewClick(voice);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
 
     return SafeArea(
       child: ListView(
@@ -107,242 +138,196 @@ class _MetronomeScreenState extends State<MetronomeScreen> {
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '$_bpm',
-                        style: theme.textTheme.displayMedium?.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text('BPM', style: theme.textTheme.titleMedium),
-                    const SizedBox(width: 12),
-                    IconButton(
-                      tooltip: L.t(context, 'Slower'),
-                      onPressed: () => _setBpm(_bpm - 5),
-                      icon: const Icon(Icons.remove_circle_outline),
-                    ),
-                    IconButton(
-                      tooltip: L.t(context, 'Faster'),
-                      onPressed: () => _setBpm(_bpm + 5),
-                      icon: const Icon(Icons.add_circle_outline),
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: _bpm.toDouble(),
-                  min: _minBpm.toDouble(),
-                  max: _maxBpm.toDouble(),
-                  divisions: _maxBpm - _minBpm,
-                  label: '$_bpm',
-                  onChanged: (value) => _setBpm(value.round()),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final preset in [60, 80, 100, 120, 160])
-                      ChoiceChip(
-                        label: Text('$preset'),
-                        selected: _bpm == preset,
-                        onSelected: (_) => _setBpm(preset),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                _BeatDots(
-                  beats: _beatsPerBar,
-                  current: _current,
-                  stress: _stress,
-                  color: scheme.primary,
-                  dim: scheme.surfaceContainerHighest,
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: 220,
-                  child: FilledButton.icon(
-                    onPressed: _running ? _stop : _start,
-                    icon: Icon(_running ? Icons.stop : Icons.play_arrow),
-                    label: Text(L.t(context, _running ? 'Stop' : 'Start')),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _tempoCard(context, theme),
           const SizedBox(height: 22),
-          Text(
-            L.t(context, 'Beats per bar'),
-            style: theme.textTheme.titleSmall,
+          _barSection(context, theme),
+          const SizedBox(height: 18),
+          _runSection(context, theme),
+          const SizedBox(height: 18),
+          _voiceSection(context, theme),
+        ],
+      ),
+    );
+  }
+
+  Widget _tempoCard(BuildContext context, ThemeData theme) {
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tempoRow(context, theme),
+          Slider(
+            value: _bpm.toDouble(),
+            min: _minBpm.toDouble(),
+            max: _maxBpm.toDouble(),
+            divisions: _maxBpm - _minBpm,
+            label: '$_bpm',
+            onChanged: (value) => _setBpm(value.round()),
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final beats in _beats)
-                ChoiceChip(
-                  label: Text('$beats'),
-                  selected: _beatsPerBar == beats,
-                  onSelected: (_) {
-                    setState(() {
-                      _beatsPerBar = beats;
-                      _current = -1;
-                    });
-                    _restartIfRunning();
-                  },
-                ),
-            ],
+          ChipRow(
+            labels: [for (final preset in _tempoPresets) '$preset'],
+            selectedIndex: _tempoPresets.indexOf(_bpm),
+            onSelect: (i) => _setBpm(_tempoPresets[i]),
+          ),
+          const SizedBox(height: 20),
+          BeatDots(
+            beats: _beatsPerBar,
+            current: _current,
+            stress: _stress,
+            color: scheme.primary,
+            dim: scheme.surfaceContainerHighest,
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: 220,
+            child: FilledButton.icon(
+              onPressed: _running ? _stop : _start,
+              icon: Icon(_running ? Icons.stop : Icons.play_arrow),
+              label: Text(L.t(context, _running ? 'Stop' : 'Start')),
+            ),
           ),
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  L.t(context, 'Stress the first beat'),
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(width: 14),
-                Switch(
-                  value: _stress,
-                  onChanged: (on) {
-                    setState(() => _stress = on);
-                    setClickStress(on);
-                  },
-                ),
-              ],
-            ),
-          ),
           Text(
-            L.t(
-              context,
-              _stress
-                  ? 'Beat one sounds louder and a touch higher, so the bar '
-                        'counts itself.'
-                  : 'Every beat sounds the same.',
-            ),
+            L.t(context, 'The space bar starts and stops it too.'),
             style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 18),
-          Text(
-            L.t(context, 'How many bars?'),
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final bars in _runs)
-                ChoiceChip(
-                  label: Text(
-                    bars == null
-                        ? L.t(context, 'Forever')
-                        : L.f(context, bars == 1 ? '{n} bar' : '{n} bars', {
-                            'n': '$bars',
-                          }),
-                  ),
-                  selected: _bars == bars,
-                  onSelected: (_) {
-                    setState(() => _bars = bars);
-                    _restartIfRunning();
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Text(L.t(context, 'Click sound'), style: theme.textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final voice in ClickVoice.values)
-                ChoiceChip(
-                  label: Text(L.t(context, voice.label)),
-                  selected: _voice == voice,
-                  onSelected: (_) {
-                    setState(() => _voice = voice);
-                    setClickVoice(voice);
-                    previewClick(voice);
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  L.t(context, _voice.blurb),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton.icon(
-                onPressed: () => previewClick(_voice),
-                icon: const Icon(Icons.volume_up),
-                label: Text(L.t(context, 'Hear this sound')),
-              ),
-            ],
           ),
         ],
       ),
     );
   }
-}
 
-/// One light per beat, the one that just sounded lit up. With the stress on,
-/// beat one is the bigger dot, the same way it is the louder hit.
-class _BeatDots extends StatelessWidget {
-  final int beats;
-  final int current;
-  final bool stress;
-  final Color color;
-  final Color dim;
-
-  const _BeatDots({
-    required this.beats,
-    required this.current,
-    required this.stress,
-    required this.color,
-    required this.dim,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _tempoRow(BuildContext context, ThemeData theme) {
+    final scheme = theme.colorScheme;
     return Row(
       children: [
-        for (var beat = 0; beat < beats; beat++)
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 90),
-              width: beat == 0 && stress ? 26 : 20,
-              height: beat == 0 && stress ? 26 : 20,
-              decoration: BoxDecoration(
-                color: beat == current ? color : dim,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: color.withValues(alpha: 0.35),
-                  width: 1.4,
-                ),
-              ),
+        Expanded(
+          child: Text(
+            '$_bpm',
+            style: theme.textTheme.displayMedium?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w800,
             ),
           ),
+        ),
+        Text('BPM', style: theme.textTheme.titleMedium),
+        const SizedBox(width: 12),
+        IconButton(
+          tooltip: L.t(context, 'Slower'),
+          onPressed: () => _setBpm(_bpm - 5),
+          icon: const Icon(Icons.remove_circle_outline),
+        ),
+        IconButton(
+          tooltip: L.t(context, 'Faster'),
+          onPressed: () => _setBpm(_bpm + 5),
+          icon: const Icon(Icons.add_circle_outline),
+        ),
+      ],
+    );
+  }
+
+  Widget _barSection(BuildContext context, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(L.t(context, 'Beats per bar'), style: theme.textTheme.titleSmall),
+        const SizedBox(height: 6),
+        ChipRow(
+          labels: [for (final beats in _beats) '$beats'],
+          selectedIndex: _beats.indexOf(_beatsPerBar),
+          onSelect: (i) => _setBeats(_beats[i]),
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                L.t(context, 'Stress the first beat'),
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(width: 14),
+              Switch(
+                value: _stress,
+                onChanged: (on) {
+                  setState(() => _stress = on);
+                  setClickStress(on);
+                },
+              ),
+            ],
+          ),
+        ),
+        Text(
+          L.t(
+            context,
+            _stress
+                ? 'Beat one sounds louder and a touch higher, so the bar '
+                      'counts itself.'
+                : 'Every beat sounds the same.',
+          ),
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
+  Widget _runSection(BuildContext context, ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(L.t(context, 'How many bars?'), style: theme.textTheme.titleSmall),
+        const SizedBox(height: 6),
+        ChipRow(
+          labels: [
+            for (final bars in _runs)
+              bars == null
+                  ? L.t(context, 'Forever')
+                  : L.f(context, bars == 1 ? '{n} bar' : '{n} bars', {
+                      'n': '$bars',
+                    }),
+          ],
+          selectedIndex: _runs.indexOf(_bars),
+          onSelect: (i) => _setBars(_runs[i]),
+        ),
+      ],
+    );
+  }
+
+  Widget _voiceSection(BuildContext context, ThemeData theme) {
+    final voices = ClickVoice.values;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(L.t(context, 'Click sound'), style: theme.textTheme.titleSmall),
+        const SizedBox(height: 6),
+        ChipRow(
+          labels: [for (final voice in voices) L.t(context, voice.label)],
+          selectedIndex: voices.indexOf(_voice),
+          onSelect: (i) => _setVoice(voices[i]),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                L.t(context, _voice.blurb),
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(width: 12),
+            OutlinedButton.icon(
+              onPressed: () => previewClick(_voice),
+              icon: const Icon(Icons.volume_up),
+              label: Text(L.t(context, 'Hear this sound')),
+            ),
+          ],
+        ),
       ],
     );
   }

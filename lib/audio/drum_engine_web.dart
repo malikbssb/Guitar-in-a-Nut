@@ -25,7 +25,9 @@ const Map<ClickVoice, double> _laneGain = {
   ClickVoice.kick: 0.9,
   ClickVoice.snare: 0.75,
   ClickVoice.tom: 0.8,
+  ClickVoice.tomLow: 0.8,
   ClickVoice.cymbal: 0.42,
+  ClickVoice.crash: 0.38,
   ClickVoice.bell: 0.4,
   ClickVoice.clap: 0.7,
   ClickVoice.cowbell: 0.45,
@@ -116,7 +118,11 @@ class _DrumLoop {
     for (final voice in voicesAt(step)) {
       final buffer = clickBuffer(voice);
       if (buffer == null) continue;
-      final source = context.createBufferSource()..buffer = buffer;
+      final source = context.createBufferSource()
+        ..buffer = buffer
+        // The low tom and the crash borrow another voice's file, and this is
+        // where they stop being it.
+        ..playbackRate.value = voice.rate;
       final volume = context.createGain()..gain.value = _laneGain[voice] ?? 0.7;
       source.connect(volume);
       volume.connect(context.destination);

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'accounts/account.dart';
 import 'app_shell.dart';
 import 'audio/click_engine.dart';
 import 'audio/click_samples.dart';
 import 'chords/chords_screen.dart';
 import 'drum/drum_machine_screen.dart';
+import 'drum/drum_patterns.dart';
+import 'drum/drum_slots.dart';
 import 'l10n/strings.dart';
 import 'learn/learn_screen.dart';
 import 'learn/lessons.dart';
@@ -17,6 +20,8 @@ import 'neck/neck_screen.dart';
 import 'quiz/ear_training_screen.dart';
 import 'quiz/quiz_screen.dart';
 import 'start/start_screen.dart';
+import 'stats/stats_screen.dart';
+import 'store/memory_backend.dart';
 import 'theory/theory_screen.dart';
 import 'widgets/settings_sheet.dart';
 
@@ -44,6 +49,33 @@ class _PreviewAppState extends State<_PreviewApp> {
   String _page = '';
   bool _lightMode = false;
 
+  /// The screens that ask who is playing get a stand-in database, never the
+  /// live one: a screenshot must not write into the teacher's site.
+  late final AccountBook _book;
+
+  /// The one page that needs the stand-in to already hold something. Nothing is
+  /// built until the fills land, so the screen reads its saved beats the way a
+  /// player who signed in on another machine would.
+  bool _ready = true;
+
+  AccountBook _openBook() {
+    final book = AccountBook(MemoryBackend());
+    if (_page == 'drum-slots') {
+      _ready = false;
+      _fillDemo(book);
+    }
+    return book;
+  }
+
+  Future<void> _fillDemo(AccountBook book) async {
+    await book.create('Ana', 'acoustic');
+    final slots = await DrumSlots.of(book);
+    for (final preset in drumPresets) {
+      await slots?.save(preset.name, [DrumBar.from(preset)]);
+    }
+    if (mounted) setState(() => _ready = true);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +83,7 @@ class _PreviewAppState extends State<_PreviewApp> {
     _lang = route.lang;
     _page = route.page;
     _lightMode = _page == 'light';
+    _book = _openBook();
   }
 
   ({AppLang lang, String page}) _read() {
@@ -75,7 +108,7 @@ class _PreviewAppState extends State<_PreviewApp> {
     return MaterialApp(
       theme: _lightMode ? lightAppTheme : appTheme,
       builder: (context, child) => L(lang: _lang, child: child!),
-      home: _body(_page),
+      home: _ready ? _body(_page) : const SizedBox.shrink(),
     );
   }
 
@@ -88,6 +121,7 @@ class _PreviewAppState extends State<_PreviewApp> {
         lightMode: _lightMode,
         onToggleTheme: () => setState(() => _lightMode = !_lightMode),
         onLang: (lang) => setState(() => _lang = lang),
+        book: _book,
       );
     }
 
@@ -116,12 +150,17 @@ class _PreviewAppState extends State<_PreviewApp> {
       onOpenMetronome: noop,
     );
 
-    Widget neck({bool highlight = false, bool extended = false}) => NeckScreen(
+    Widget neck({
+      bool highlight = false,
+      bool extended = false,
+      bool zoom = false,
+    }) => NeckScreen(
       tuning: tuning,
       scale: commonScales.first,
       scaleRoot: tuning.openMidis.first + 12,
       highlightScale: highlight,
       extended: extended,
+      zoomed: zoom,
       onSelectScale: (_) {},
       onSelectRoot: (_) {},
       onToggleHighlight: (_) {},
@@ -140,21 +179,26 @@ class _PreviewAppState extends State<_PreviewApp> {
         onSelect: (_) {},
         onOpenTuner: noop,
         scale: commonScales.first,
+        scaleRoot: tuning.openMidis.first + 12,
         onSelectScale: (_) {},
+        onSelectRoot: (_) {},
         onOpenNeckWithScale: noop,
       ),
-      'ear' => const EarTrainingScreen(),
+      'ear' => EarTrainingScreen(book: _book, onOpenAccount: noop),
       'theory' => TheoryScreen(onContinue: () {}),
-      'quiz' => const QuizScreen(),
+      'quiz' => QuizScreen(book: _book, onOpenAccount: noop),
       'roadmap' => lesson(roadmapLessonIndex),
       'metronome' => const MetronomeScreen(),
-      'drum' => const DrumMachineScreen(),
+      'drum' ||
+      'drum-slots' => DrumMachineScreen(book: _book, onOpenAccount: noop),
+      'stats' => StatsScreen(book: _book),
       'settings' => SettingsSheet(
         onLang: (lang) => setState(() => _lang = lang),
         onToggleTheme: () => setState(() => _lightMode = !_lightMode),
       ),
       'neck-scale' => neck(highlight: true),
       'neck24' => neck(extended: true),
+      'neck-zoom' => neck(zoom: true),
       _ => neck(),
     };
 

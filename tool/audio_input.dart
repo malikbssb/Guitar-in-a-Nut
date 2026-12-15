@@ -1,9 +1,13 @@
 // Reads a one-shot the way the tool scripts need it: mono samples plus the
 // sample rate. Both the RIFF wav files the app ships and the AIFF files audio
-// editors hand back are accepted, big-endian and 24-bit included.
+// editors hand back are accepted, big-endian and 24-bit included. An mp3 is
+// decoded through the browser first, since mp3 is the form free sample sites
+// hand out and nothing here knows how to unpack it.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'decode_mp3.dart' show decodeToWav;
 
 class AudioInput {
   final int sampleRate;
@@ -14,7 +18,7 @@ class AudioInput {
   double get seconds => mono.length / sampleRate;
 }
 
-AudioInput readAudioInput(String path) {
+Future<AudioInput> readAudioInput(String path) async {
   final bytes = File(path).readAsBytesSync();
   String tag(int at) => String.fromCharCodes(bytes.sublist(at, at + 4));
   final head = tag(0);
@@ -22,7 +26,12 @@ AudioInput readAudioInput(String path) {
   if (head == 'FORM' && (tag(8) == 'AIFF' || tag(8) == 'AIFC')) {
     return _readAiff(bytes, tag);
   }
-  throw '$path is neither a wav nor an aiff';
+  // A tag, or a frame sync: either way the samples have to be unpacked before
+  // anything can read them.
+  if (head.startsWith('ID3') || (bytes[0] == 0xff && bytes[1] & 0xe0 == 0xe0)) {
+    return _readWav(await decodeToWav(bytes));
+  }
+  throw '$path is neither a wav, an aiff nor an mp3';
 }
 
 class _RawAudio {

@@ -6,6 +6,7 @@ import '../models/chords.dart';
 import '../models/notes.dart';
 import '../models/scales.dart';
 import '../widgets/chord_diagram.dart';
+import 'scale_card.dart';
 
 /// The shapes and patterns worth memorising, sorted by the key they live in.
 /// Picking a chord also feeds the tuner, which then shows the note of every
@@ -18,7 +19,9 @@ class ChordsScreen extends StatefulWidget {
 
   /// Shared with the neck page so a scale picked here can light up there.
   final GuitarScale? scale;
+  final int scaleRoot;
   final ValueChanged<GuitarScale> onSelectScale;
+  final ValueChanged<int> onSelectRoot;
   final VoidCallback onOpenNeckWithScale;
 
   const ChordsScreen({
@@ -28,7 +31,9 @@ class ChordsScreen extends StatefulWidget {
     required this.onSelect,
     required this.onOpenTuner,
     required this.scale,
+    required this.scaleRoot,
     required this.onSelectScale,
+    required this.onSelectRoot,
     required this.onOpenNeckWithScale,
   });
 
@@ -37,22 +42,12 @@ class ChordsScreen extends StatefulWidget {
 }
 
 class _ChordsScreenState extends State<ChordsScreen> {
-  /// The scale demos start an octave above the lowest open string, so the
-  /// pattern stays inside the range the rest of the app talks about.
-  int get _rootMidi => widget.tuning.openMidis.first + 12;
+  int get _rootMidi => widget.scaleRoot;
 
   void _pickChord(ChordShape chord) {
     playChord(chord.soundingMidis(widget.tuning.openMidis));
     widget.onSelect(chord);
   }
-
-  void _pickScale(GuitarScale scale) {
-    widget.onSelectScale(scale);
-    _play(scale);
-  }
-
-  void _play(GuitarScale scale, {int octavesUp = 0}) =>
-      playRun(scale.midisFrom(_rootMidi + octave * octavesUp));
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +108,10 @@ class _ChordsScreenState extends State<ChordsScreen> {
             ),
           ],
           const SizedBox(height: 28),
-          Text(L.t(context, 'Scales'), style: theme.textTheme.titleMedium),
+          Text(
+            L.t(context, 'Scales and modes'),
+            style: theme.textTheme.titleMedium,
+          ),
           Text(
             L.t(
               context,
@@ -124,71 +122,13 @@ class _ChordsScreenState extends State<ChordsScreen> {
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(34),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final shape in commonScales)
-                      ChoiceChip(
-                        label: Text(L.t(context, shape.name)),
-                        selected: scale == shape,
-                        onSelected: (_) => _pickScale(shape),
-                      ),
-                  ],
-                ),
-                if (scale != null) ...[
-                  const SizedBox(height: 14),
-                  Text(scale.blurb, style: theme.textTheme.bodySmall),
-                  const SizedBox(height: 14),
-                  Text(
-                    L.f(context, 'Frets between the degrees: {p}', {
-                      'p': scale.fretPattern,
-                    }),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    L.f(context, '{name} on {root}: {notes}', {
-                      'name': L.t(context, scale.name),
-                      'root': PitchNames.withOctave(_rootMidi),
-                      'notes': scale.spelledFrom(_rootMidi),
-                    }),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      FilledButton.tonalIcon(
-                        onPressed: () => _play(scale),
-                        icon: const Icon(Icons.play_arrow),
-                        label: Text(L.t(context, 'Hear the scale')),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _play(scale, octavesUp: 1),
-                        icon: const Icon(Icons.expand),
-                        label: Text(L.t(context, 'One octave higher')),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: widget.onOpenNeckWithScale,
-                        icon: const Icon(Icons.grid_on),
-                        label: Text(L.t(context, 'Light it up on the neck')),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
+          ScaleCard(
+            scale: scale ?? commonScales.first,
+            rootMidi: _rootMidi,
+            around: _rootMidi,
+            onSelect: widget.onSelectScale,
+            onSelectRoot: widget.onSelectRoot,
+            onOpenNeckWithScale: widget.onOpenNeckWithScale,
           ),
         ],
       ),

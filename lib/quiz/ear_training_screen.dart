@@ -1,16 +1,33 @@
 import 'package:flutter/material.dart';
 
+import '../accounts/account.dart';
 import '../l10n/strings.dart';
-import '../widgets/option_button.dart';
+import '../stats/quiz_log.dart';
+import 'answer_options.dart';
+import 'answer_reveal.dart';
+import 'ear_mode_button.dart';
 import 'ear_training_data.dart';
 import 'level_picker.dart';
 import 'quiz_level.dart';
+import 'round_nudge.dart';
+import 'score_summary.dart';
+import 'size_picker.dart';
 import 'typed_answer.dart';
 
 /// The second quiz: nothing is written down until you have guessed. Pick a
 /// round - open strings, chords, notes on the neck, or everything mixed.
 class EarTrainingScreen extends StatefulWidget {
-  const EarTrainingScreen({super.key});
+  /// Whose ears are being trained, for the statistics page.
+  final AccountBook book;
+
+  /// The STATISTICS page, where an account is made.
+  final VoidCallback onOpenAccount;
+
+  const EarTrainingScreen({
+    super.key,
+    required this.book,
+    required this.onOpenAccount,
+  });
 
   @override
   State<EarTrainingScreen> createState() => _EarTrainingScreenState();
@@ -27,6 +44,9 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
   int _index = 0;
   int _score = 0;
   int? _picked;
+
+  /// The sounds missed on the first guess, kept for the statistics page.
+  final List<String> _missed = [];
 
   /// Expert rounds: what was typed, and whether it was right.
   final _typed = TextEditingController();
@@ -46,6 +66,10 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
   bool get _isRight =>
       _isTyped ? _typedRight : _picked == _questions[_index].answerIndex;
 
+  /// The round as the header and the score page name it.
+  String _roundLabel(BuildContext context) =>
+      '${L.t(context, _mode.label)} - ${L.t(context, _level.label)}';
+
   void _start(EarMode mode) {
     setState(() {
       _mode = mode;
@@ -56,6 +80,7 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
       _picked = null;
       _typedReply = null;
       _typed.clear();
+      _missed.clear();
     });
     _playCurrent();
   }
@@ -75,9 +100,49 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
       _typedReply = null;
       _typed.clear();
     });
+    if (_finished) {
+      _saveRound();
+      return;
+    }
     // Past the last sound the score page takes over and nothing plays.
-    if (!_finished) _playCurrent();
+    _playCurrent();
   }
+
+  /// A round is logged under the mode's own name, in English, so switching
+  /// the interface to French does not split one habit into two.
+  Future<void> _saveRound() async {
+    final log = await QuizLog.of(widget.book);
+    if (log == null) return;
+    final saved = await log.record(
+      quiz: _mode.label,
+      level: _level.index,
+      score: _score,
+      total: _questions.length,
+      missed: _missed,
+    );
+    if (!saved) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(L.t(context, 'This round could not be saved.')),
+          ),
+        );
+      }
+      return;
+    }
+    widget.book.roundsFiled();
+  }
+
+  void _pick(int i) => setState(() {
+    if (_picked == null) {
+      if (i == _questions[_index].answerIndex) {
+        _score++;
+      } else {
+        _missed.add(_questions[_index].prompt);
+      }
+    }
+    _picked = i;
+  });
 
   /// An empty box is not an answer, so the round waits for a real attempt.
   void _checkTyped() {
@@ -86,142 +151,131 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
     setState(() {
       _typedReply = _typed.text;
       _typedRight = correct;
-      if (correct) _score++;
+      if (correct) {
+        _score++;
+      } else {
+        _missed.add(_questions[_index].prompt);
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_started) return _intro(context);
+    if (_finished) return _scorePage(context);
+    return _roundPage(context);
+  }
+
+  Widget _intro(BuildContext context) {
     final theme = Theme.of(context);
-
-    if (!_started) {
-      return SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Icon(
-                    Icons.hearing,
-                    size: 54,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    L.t(context, 'Ear training'),
-                    style: theme.textTheme.headlineSmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    L.t(
-                      context,
-                      'No diagrams and no names on screen. Listen, guess, and '
-                      'the explanation tells you what to listen for next '
-                      'time.',
-                    ),
-                    style: theme.textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 22),
-                  LevelPicker(
-                    level: _level,
-                    onChanged: (one) => setState(() => _level = one),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    L.t(context, 'How many sounds?'),
-                    style: theme.textTheme.labelLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      for (final one in _counts)
-                        ChoiceChip(
-                          label: Text('$one'),
-                          selected: _count == one,
-                          onSelected: (_) => setState(() => _count = one),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
-                  for (final mode in EarMode.values) ...[
-                    _ModeButton(
-                      mode: mode,
-                      level: _level,
-                      count: _count,
-                      onTap: () => _start(mode),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_finished) {
-      final ratio = _score / _questions.length;
-      final verdict = L.t(
-        context,
-        ratio >= 0.8
-            ? 'Your ears are ahead of your hands. Try the written quiz too.'
-            : ratio >= 0.5
-            ? 'Good. Replay the ones you missed and listen for the 3rd.'
-            : 'Play the sounds again slowly - comparison is what trains an '
-                  'ear.',
-      );
-      return SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+    return SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Icon(Icons.hearing, size: 54, color: theme.colorScheme.primary),
+                const SizedBox(height: 14),
                 Text(
-                  '$_score / ${_questions.length}',
-                  style: theme.textTheme.displayMedium,
+                  L.t(context, 'Ear training'),
+                  style: theme.textTheme.headlineSmall,
+                  textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
-                  '${L.t(context, _mode.label)} - ${L.t(context, _level.label)}',
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                Text(verdict, textAlign: TextAlign.center),
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () => _start(_mode),
-                  icon: const Icon(Icons.replay),
-                  label: Text(
-                    L.f(context, 'Run {mode} again', {
-                      'mode': L.t(context, _mode.label).toLowerCase(),
-                    }),
+                  L.t(
+                    context,
+                    'No diagrams and no names on screen. Listen, guess, and '
+                    'the explanation tells you what to listen for next '
+                    'time.',
                   ),
+                  style: theme.textTheme.bodyMedium,
+                  textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () => setState(() => _started = false),
-                  icon: const Icon(Icons.list),
-                  label: Text(L.t(context, 'Pick another round')),
+                const SizedBox(height: 22),
+                LevelPicker(
+                  level: _level,
+                  onChanged: (one) => setState(() => _level = one),
                 ),
+                const SizedBox(height: 20),
+                SizePicker(
+                  label: L.t(context, 'How many sounds?'),
+                  values: _counts,
+                  selected: _count,
+                  onChanged: (one) => setState(() => _count = one),
+                ),
+                const SizedBox(height: 22),
+                for (final mode in EarMode.values) ...[
+                  EarModeButton(
+                    mode: mode,
+                    level: _level,
+                    count: _count,
+                    onTap: () => _start(mode),
+                  ),
+                  const SizedBox(height: 10),
+                ],
               ],
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
+  Widget _scorePage(BuildContext context) {
+    final ratio = _score / _questions.length;
+    final verdict = L.t(
+      context,
+      ratio >= 0.8
+          ? 'Your ears are ahead of your hands. Try the written quiz too.'
+          : ratio >= 0.5
+          ? 'Good. Replay the ones you missed and listen for the 3rd.'
+          : 'Play the sounds again slowly - comparison is what trains an '
+                'ear.',
+    );
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ScoreSummary(
+                score: _score,
+                total: _questions.length,
+                subtitle: _roundLabel(context),
+                verdict: verdict,
+              ),
+              FilledButton.icon(
+                onPressed: () => _start(_mode),
+                icon: const Icon(Icons.replay),
+                label: Text(
+                  L.f(context, 'Run {mode} again', {
+                    'mode': L.t(context, _mode.label).toLowerCase(),
+                  }),
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () => setState(() => _started = false),
+                icon: const Icon(Icons.list),
+                label: Text(L.t(context, 'Pick another round')),
+              ),
+              if (!widget.book.isSignedIn)
+                RoundNudge(onOpenAccount: widget.onOpenAccount),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _roundPage(BuildContext context) {
+    final theme = Theme.of(context);
     final question = _questions[_index];
 
     return SafeArea(
@@ -247,8 +301,7 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${L.t(context, _mode.label)} - '
-            '${L.t(context, _level.label)} - ${L.t(context, question.kind)}',
+            '${_roundLabel(context)} - ${L.t(context, question.kind)}',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -273,47 +326,24 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
               onSubmit: _checkTyped,
             )
           else
-            for (var i = 0; i < question.options.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: OptionButton(
-                  text: question.options[i],
-                  isAnswer: i == question.answerIndex,
-                  isPicked: i == _picked,
-                  revealed: _answered,
-                  onTap: () => setState(() {
-                    if (_picked == null && i == question.answerIndex) _score++;
-                    _picked = i;
-                  }),
-                ),
-              ),
+            AnswerOptions(
+              options: question.options,
+              answerIndex: question.answerIndex,
+              picked: _picked,
+              revealed: _answered,
+              onPick: _pick,
+            ),
           if (_answered) ...[
-            Card(
-              color: theme.colorScheme.surfaceContainerHighest,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _isRight
-                          ? L.t(context, 'Correct')
-                          : L.f(context, 'Answer: {a}', {
-                              'a': question.options[question.answerIndex],
-                            }),
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    if (_typedReply != null && !_isRight)
-                      Text(
-                        L.f(context, 'You wrote {a}', {
-                          'a': '“${_typedReply!.trim()}”',
-                        }),
-                      ),
-                    Text(question.explanation),
-                  ],
-                ),
-              ),
+            AnswerReveal(
+              title: _isRight
+                  ? L.t(context, 'Correct')
+                  : L.f(context, 'Answer: {a}', {
+                      'a': question.options[question.answerIndex],
+                    }),
+              wrongReply: _typedReply != null && !_isRight
+                  ? _typedReply!.trim()
+                  : null,
+              explanation: question.explanation,
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -328,80 +358,6 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// One round of the ear trainer, labelled with what it actually listens to.
-class _ModeButton extends StatelessWidget {
-  final EarMode mode;
-  final QuizLevel level;
-  final int count;
-  final VoidCallback onTap;
-
-  const _ModeButton({
-    required this.mode,
-    required this.level,
-    required this.count,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        alignment: Alignment.centerLeft,
-        backgroundColor: theme.colorScheme.surfaceContainerHighest,
-        foregroundColor: theme.colorScheme.onSurface,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.16),
-          ),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            L.t(context, mode.label),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            L.t(context, mode.blurb),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            () {
-              final pool = earPoolSize(mode, level: level);
-              if (pool == 0) return L.t(context, 'Nothing at this level');
-              if (pool > count) {
-                return L.f(context, '{n} sounds, drawn fresh from {m}', {
-                  'n': '$count',
-                  'm': '$pool',
-                });
-              }
-              return L.f(context, '{n} sounds from {m}, so they come back', {
-                'n': '$count',
-                'm': '$pool',
-              });
-            }(),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.tertiary,
-            ),
-          ),
         ],
       ),
     );

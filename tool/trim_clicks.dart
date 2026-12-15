@@ -2,7 +2,7 @@
 // mono, 44.1 kHz, 16-bit, the attack plus a short tail, peak normalised to the
 // same headroom the synthesised clicks use.
 //
-//   dart run tool/trim_clicks.dart <source.wav|source.aiff> <out.wav> <tail-seconds>
+//   dart run tool/trim_clicks.dart <source.wav|source.aiff|source.mp3> <out.wav> <tail-seconds>
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -11,7 +11,7 @@ import 'audio_input.dart';
 const int outRate = 44100;
 const double peak = 0.82;
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   if (args.length != 3) {
     stderr.writeln('usage: trim_clicks.dart <source> <out.wav> <tail>');
     exit(64);
@@ -20,7 +20,7 @@ void main(List<String> args) {
   final out = File(args[1]);
   final tail = double.parse(args[2]);
 
-  final input = readAudioInput(source);
+  final input = await readAudioInput(source);
   final samples = _resample(input.mono, input.sampleRate, outRate);
 
   var loudest = 0.0;

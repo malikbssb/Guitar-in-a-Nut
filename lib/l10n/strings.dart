@@ -206,11 +206,26 @@ const _fr = <String, String>{
       'entier. Sur le manche, ce qui compte est l\'écart en cases entre deux '
       'degrés. Tape un motif pour l\'entendre.',
   'Minor pentatonic': 'Pentatonique mineure',
+  'Major pentatonic': 'Pentatonique majeure',
   'Major': 'Majeure',
+  'Phrygian': 'Phrygien',
+  'Lydian': 'Lydien',
+  'Mixolydian': 'Mixolydien',
+  'Locrian': 'Locrien',
   'Natural minor': 'Mineure naturelle',
   'Dorian': 'Dorien',
-  'Mixolydian': 'Mixolydien',
   'Harmonic minor': 'Mineure harmonique',
+  'Scales and modes': 'Gammes et modes',
+  'Is it a scale or a mode?': 'Gamme ou mode ?',
+  'Root note': 'Note fondamentale',
+  'Play it over': 'Se joue sur',
+  'Same notes as {pattern} on {root}.': 'Mêmes notes que {pattern} sur {root}.',
+  'One key, seven homes. All of these are the notes of C major: no sharps, no '
+          'flats. Only the note that feels like home changes, and that is the '
+          'whole difference between them.':
+      'Une tonalité, sept centres. Toutes ces notes sont celles de Do majeur '
+      ': aucun dièse, aucun bémol. Seule la note qui sert de maison change, et '
+      'c\'est toute la différence entre elles.',
   'Frets between the degrees: {p}': 'Cases entre les degrés : {p}',
   '{name} on {root}: {notes}': '{name} sur {root} : {notes}',
   'Hear the scale': 'Écouter la gamme',
@@ -229,6 +244,7 @@ const _fr = <String, String>{
   'note names': 'noms des notes',
   'scale': 'gamme',
   '24 frets': '24 cases',
+  'zoom': 'zoom',
   'inlay dots': 'repères',
   'root note': 'note fondamentale',
   'str {n}': '{n}e',
@@ -402,9 +418,14 @@ const _fr = <String, String>{
   'Tom': 'Tom',
   'A round, deep drum note with a pitch you can hum back.':
       'Une note de tambour ronde et profonde, assez pitchée pour la chanter.',
+  'Low Tom': 'Tom grave',
+  'The tom recording played back slower, so it sits under the tom.': 'Le même enregistrement de tom, lu plus lentement : il descend sous le tom.',
   'Cymbal': 'Cymbale',
   'A ride cymbal: the ping rings on past the beat.':
       'Une cymbale ride : le ping continue bien après le temps.',
+  'Crash': 'Cymbale crash',
+  'The ride recording played back slower, so it opens into a long wash.':
+      'Le ride lu plus lentement : il s\'ouvre en une longue nappe.',
   'Bell': 'Cloche',
   'The bell of a cymbal: a thin, bright ping that cuts through.':
       'La cloche de la cymbale : un ping fin et clair qui perce.',
@@ -431,6 +452,11 @@ const _fr = <String, String>{
   'Start from': 'Partir de',
   'Clear': 'Vider',
   'Play': 'Lancer',
+  'Play all bars': 'Lire toutes les mesures',
+  'The space bar starts and stops it too.':
+      'La barre espace la lance et l\'arrête aussi.',
+  'The space bar drives whichever run is lit.':
+      'La barre espace pilote la lecture en cours.',
   'Four cells to a beat, sixteen to a bar.':
       'Quatre cases par temps, seize par mesure.',
   'Bars': 'Mesures',
@@ -438,10 +464,11 @@ const _fr = <String, String>{
   'Add bar': 'Ajouter une mesure',
   'Copy bar': 'Dupliquer la mesure',
   'Delete bar': 'Supprimer la mesure',
-  'Play runs the bars in order, then loops back. A preset or Clear only '
-          'touches the bar being written.':
-      'La lecture enchaîne les mesures dans l\'ordre, puis revient au début. '
-      'Un modèle ou Vider ne touche que la mesure en cours d\'écriture.',
+  'Play loops only the bar you picked. Play all bars loops the set in order. '
+          'A preset or Clear touches the bar being written.':
+      'Lancer ne boucle que la mesure choisie. Lire toutes les mesures '
+      'enchaîne le set dans l\'ordre. Un modèle ou Vider ne touche que la '
+      'mesure en cours d\'écriture.',
   'Rock beat': 'Battement rock',
   'Four on the floor': 'Quatre temps au sol',
   'Funk': 'Funk',
@@ -503,4 +530,126 @@ const _fr = <String, String>{
       'Facile, et monte quand les réponses ne te surprennent plus.',
   'Take the quiz': 'Faire le quiz',
   'Train your ears': 'Entraîner tes oreilles',
+
+  // Accounts, statistics, and the beats an account keeps.
+  'STATISTICS': 'STATISTIQUES',
+  'Statistics': 'Statistiques',
+  'Account': 'Compte',
+  'Username': 'Nom d\'utilisateur',
+  'Password': 'Mot de passe',
+  'Sign in': 'Se connecter',
+  'Sign out': 'Se déconnecter',
+  'Create account': 'Créer un compte',
+  'Make an account': 'Créer un compte',
+  'I already have one': 'J\'en ai déjà un',
+  'Player': 'Élève',
+  'Teacher': 'Prof',
+  'Sees how every account on the site is doing.':
+      'Voit comment tous les comptes du site s\'en sortent.',
+  'Pick a name first.': 'Choisis d\'abord un nom.',
+  'Names stay under 24 characters.': 'Les noms restent sous 24 caractères.',
+  'That name is already taken.': 'Ce nom est déjà pris.',
+  'Six characters is the least it can be.':
+      'Six caractères, c\'est le minimum.',
+  'One moment...': 'Un instant...',
+  'That name and password do not go together.':
+      'Ce nom et ce mot de passe ne vont pas ensemble.',
+  'The site could not be reached. Check your connection and try again.':
+      'Impossible de joindre le site. Vérifie ta connexion et réessaie.',
+  'The name is yours across the whole site, and it cannot be taken back once '
+          'it is made. Signing in from another computer finds the same '
+          'account, the same role and the same numbers.':
+      'Le nom est le tien sur tout le site, et il ne peut plus être repris une '
+      'fois créé. Te connecter d\'un autre ordinateur retrouve le même compte, '
+      'le même rôle et les mêmes chiffres.',
+  'Written quiz': 'Quiz écrit',
+  'An account is what turns a finished round into something to work on.':
+      'Un compte transforme une manche terminée en quelque chose à travailler.',
+  'What the rounds you finish say about where to practise.':
+      'Ce que les manches que tu finis disent de ce qu\'il faut travailler.',
+  'What an account keeps': 'Ce qu\'un compte garde',
+  'Your rounds': 'Tes manches',
+  'Reading your rounds from the site.':
+      'Lecture de tes manches depuis le site.',
+  'of answers right': 'de bonnes réponses',
+  '{n} rounds': '{n} manches',
+  '{n} round': '{n} manche',
+  '{n} answers': '{n} réponses',
+  '{n} answer': '{n} réponse',
+  '{quiz} - {n} times at {pct}': '{quiz} - {n} fois à {pct}',
+  '{quiz} - {n} time at {pct}': '{quiz} - {n} fois à {pct}',
+  'Round you play most': 'La manche que tu joues le plus',
+  'Missed most often': 'Ratées le plus souvent',
+  'Nothing missed. Time for a harder level.':
+      'Rien de raté. Place à un niveau plus dur.',
+  '{n}x': '{n}x',
+  'Do the levels get harder?': 'Les niveaux deviennent-ils plus durs ?',
+  'No rounds played yet.': 'Aucune manche jouée pour l\'instant.',
+  'Everyone who plays here': 'Tous ceux qui jouent ici',
+  'no rounds yet': 'pas encore de manche',
+  '{n} rounds at {pct}': '{n} manches à {pct}',
+  '{n} round at {pct}': '{n} manche à {pct}',
+  'Trips on: {q}': 'Trébuche sur : {q}',
+  'Saved beats': 'Rythmes sauvegardés',
+  'Name this beat': 'Nomme ce rythme',
+  'Save': 'Sauvegarder',
+  'Nothing saved yet.': 'Rien de sauvegardé pour l\'instant.',
+  '{name} - {n} bars': '{name} - {n} mesures',
+  '{name} - {n} bar': '{name} - {n} mesure',
+  'This round is not kept anywhere. An account remembers the score, the '
+          'questions you trip on and the bars you write.':
+      'Cette manche n\'est gardée nulle part. Un compte retient le score, les '
+      'questions où tu butes et les mesures que tu écris.',
+  'Every round you finish, with its level and its score.':
+      'Chaque manche terminée, avec son niveau et son score.',
+  'The questions you get wrong most often, across all of them.':
+      'Les questions où tu te trompes le plus souvent, sur toutes les manches.',
+  'The round you go back to the most.':
+      'La manche à laquelle tu reviens le plus.',
+  'Up to eight sets of drum bars, under names you choose.': 'Jusqu\'à huit sets de mesures de batterie, sous les noms que tu choisis.',
+  'No round finished yet. Play one in QUIZ or EAR TRAINING and the numbers '
+          'land here.':
+      'Aucune manche terminée. Joue-en une dans QUIZ ou OREILLE et les '
+      'chiffres arrivent ici.',
+  'You do not need an account to use any of this. Making one is what lets the '
+          'app remember your scores and save the bars you write, so it can tell '
+          'you what to practise next.':
+      'Tu n\'as pas besoin de compte pour tout ça. En créer un, c\'est ce qui '
+      'permet à l\'app de garder tes scores et tes mesures de batterie, pour '
+      'te dire ensuite quoi travailler.',
+  'No account yet? Make one in ten seconds.':
+      'Pas encore de compte ? Crée-en un en dix secondes.',
+  'It is kept under your name on the site, not in this browser: sign in from '
+          'another computer and the same numbers are waiting.':
+      'C\'est gardé sous ton nom sur le site, pas dans ce navigateur : '
+      'connecte-toi depuis un autre ordinateur et les mêmes chiffres '
+      't\'attendent.',
+  'Everyone who plays here, counted together. Accuracy should fall as the '
+          'level rises; a flat line means the questions are not actually '
+          'sorted by difficulty.':
+      'Tous ceux qui jouent ici, comptés ensemble. La précision doit baisser '
+      'quand le niveau monte ; une ligne plate veut dire que les questions ne '
+      'sont pas vraiment triées par difficulté.',
+  'Only an admin sees this list. A saved beat is not part of it: what a player '
+          'writes stays theirs.':
+      'Seul un prof voit cette liste. Un rythme sauvegardé n\'en fait pas '
+      'partie : ce qu\'un élève écrit lui reste.',
+  'An account keeps up to eight of these sets on the site, so they are still '
+          'there from another computer. Without one the grid starts empty '
+          'every time the page reloads.':
+      'Un compte garde jusqu\'à huit de ces sets sur le site, ils restent donc '
+      'là depuis un autre ordinateur. Sans compte, la grille repart vide à '
+      'chaque rechargement.',
+  'Reading your saved beats.': 'Lecture de tes rythmes sauvegardés.',
+  'This beat could not be saved. Check your connection.':
+      'Ce rythme n\'a pas pu être enregistré. Vérifie ta connexion.',
+  'This round could not be saved.':
+      'Cette manche n\'a pas pu être enregistrée.',
+  'Saving over a name you already used replaces that set. A chip loads its '
+          'bars back into the grid.':
+      'Enregistrer sous un nom déjà utilisé remplace ce set. Une étiquette '
+      'recharge ses mesures dans la grille.',
+  'Eight sets is the most one account keeps. Delete one to save another.':
+      'Huit sets, c\'est le maximum par compte. Supprime-en un pour en '
+      'sauvegarder un autre.',
 };

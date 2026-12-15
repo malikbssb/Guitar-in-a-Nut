@@ -111,7 +111,9 @@ class PluckClip {
       ClickVoice.kick => _drum(accent ? 58 : 52, 90, 22, 9, accent),
       ClickVoice.snare => _snare(accent),
       ClickVoice.tom => _drum(accent ? 112 : 98, 55, 12, 7, accent),
+      ClickVoice.tomLow => _drum(accent ? 84 : 74, 42, 12, 7, accent),
       ClickVoice.cymbal => _cymbal(accent),
+      ClickVoice.crash => _cymbal(accent, wash: 1.25),
       ClickVoice.bell => _bell(accent),
       ClickVoice.clap => _clap(accent),
       ClickVoice.cowbell => _cowbell(accent),
@@ -173,8 +175,8 @@ class PluckClip {
   }
 
   /// A long, bright wash with the inharmonic partials of a real cymbal.
-  static Float32List _cymbal(bool accent) {
-    final length = _samples(accent ? 0.55 : 0.45);
+  static Float32List _cymbal(bool accent, {double wash = 1}) {
+    final length = _samples((accent ? 0.55 : 0.45) * wash);
     final noise = _noise(length, 5);
     var previous = 0.0;
     final out = Float32List(length);
@@ -188,8 +190,8 @@ class PluckClip {
         shimmer += math.sin(2 * math.pi * frequency * t);
       }
       out[i] =
-          hiss * math.exp(-t * 5.5) * 0.9 +
-          shimmer / partials.length * math.exp(-t * 7) * 0.35;
+          hiss * math.exp(-t * 5.5 / wash) * 0.9 +
+          shimmer / partials.length * math.exp(-t * 7 / wash) * 0.35;
     }
     return out;
   }

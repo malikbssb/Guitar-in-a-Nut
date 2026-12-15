@@ -26,18 +26,15 @@ Future<void> main(List<String> args) async {
 
   await for (final request in server) {
     final path = request.uri.path;
-    final file = File(
-      '$root${path == '/' ? '/index.html' : path}',
-    ).absolute;
+    final file = File('$root${path == '/' ? '/index.html' : path}').absolute;
 
     if (await file.exists()) {
-      final type =
-          _types.entries
-              .firstWhere(
-                (entry) => file.path.endsWith(entry.key),
-                orElse: () => MapEntry('', 'application/octet-stream'),
-              )
-              .value;
+      final type = _types.entries
+          .firstWhere(
+            (entry) => file.path.endsWith(entry.key),
+            orElse: () => MapEntry('', 'application/octet-stream'),
+          )
+          .value;
       request.response.headers.contentType = ContentType.parse(type);
       await file.openRead().pipe(request.response);
     } else {

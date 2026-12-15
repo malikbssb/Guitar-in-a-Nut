@@ -129,7 +129,9 @@ void _playOne(
 ) {
   final buffer = _buffers[voice];
   if (buffer == null) return;
-  final source = context.createBufferSource()..buffer = buffer;
+  final source = context.createBufferSource()
+    ..buffer = buffer
+    ..playbackRate.value = voice.rate;
   final volume = context.createGain()..gain.value = gain;
   source.connect(volume);
   volume.connect(context.destination);
@@ -199,7 +201,9 @@ class _Loop {
     if (buffer == null) return;
     final source = context.createBufferSource()..buffer = buffer;
     final accent = stress && beat % beatsPerBar == 0;
-    if (accent) source.playbackRate.value = _accentRate;
+    // A stressed hit is the same sample a little higher, and a voice with its
+    // own rate, like the low tom, keeps that pitch under the accent.
+    source.playbackRate.value = voice.rate * (accent ? _accentRate : 1);
     final volume = context.createGain()
       ..gain.value = accent ? _accentGain : _plainGain;
     source.connect(volume);

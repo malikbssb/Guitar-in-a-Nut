@@ -1,25 +1,49 @@
 import 'package:flutter/material.dart';
 
+import '../accounts/account.dart';
 import '../audio/click_voice.dart';
 import '../audio/drum_engine.dart';
 import '../l10n/strings.dart';
+import '../widgets/tempo_controls.dart';
+import 'bar_strip.dart';
+import 'drum_grid.dart';
 import 'drum_patterns.dart';
+import 'drum_slots.dart';
+
+/// What the space bar and the two Play buttons choose between: the whole set
+/// of bars, or only the one the grid is showing.
+enum DrumRun { song, bar }
 
 /// The drum machine: bars of sixteenth notes, one lane per sample the
 /// metronome already ships. Tapping a cell puts a drum on that step, the grid
 /// shows the bar being written, and Play runs every bar in order on a loop.
 class DrumMachineScreen extends StatefulWidget {
-  const DrumMachineScreen({super.key});
+  /// Whose saved beats to list. A visitor gets the machine with nothing
+  /// saved, since the browser has no one to file them under.
+  final AccountBook book;
+
+  /// The STATISTICS page, where an account is made.
+  final VoidCallback onOpenAccount;
+
+  const DrumMachineScreen({
+    super.key,
+    required this.book,
+    required this.onOpenAccount,
+  });
 
   @override
-  State<DrumMachineScreen> createState() => _DrumMachineScreenState();
+  State<DrumMachineScreen> createState() => DrumMachineScreenState();
 }
 
-class _DrumMachineScreenState extends State<DrumMachineScreen> {
+class DrumMachineScreenState extends State<DrumMachineScreen> {
   static const int _minBpm = 40;
   static const int _maxBpm = 200;
 
   int _bpm = 100;
+
+  /// Which of the two Play buttons is lit. The value also survives a stop, so
+  /// the space bar resumes the run the player last asked for.
+  DrumRun _run = DrumRun.song;
   bool _playing = false;
 
   /// The song, in the order Play runs it. The rock beat opens it, so the first
@@ -29,33 +53,76 @@ class _DrumMachineScreenState extends State<DrumMachineScreen> {
   /// Which bar the grid is showing and tapping edits.
   int _writing = 0;
 
+  /// What the next saved set will be called.
+  final _slotName = TextEditingController();
+
+  /// The saved beats of whoever is signed in. The page stays alive in the
+  /// shell's stack, so it follows the account rather than the tap.
+  DrumSlots? _slots;
+
+  @override
+  void initState() {
+    super.initState();
+    // The Save button is dead until there is a name to save under, and the
+    // field is the only thing that decides that.
+    _slotName.addListener(() {
+      if (mounted) setState(() {});
+    });
+    widget.book.addListener(_readSlots);
+    _readSlots();
+  }
+
+  String _owner() => widget.book.current?.id ?? '';
+
+  Future<void> _readSlots() async {
+    final owner = _owner();
+    final slots = await DrumSlots.of(widget.book);
+    if (!mounted || _owner() != owner) return;
+    setState(() => _slots = slots);
+  }
+
   /// The playhead as an index into the whole song, so the strip and the grid
   /// can both light from one number. Minus one once stopped.
   int _cursor = -1;
 
-  int get _sounding => _cursor < 0 ? -1 : _cursor ~/ drumSteps;
+  /// A single bar is numbered from its own downbeat, so the playhead has to be
+  /// read as a step of the bar the grid is showing.
+  int get _sounding {
+    if (_cursor < 0) return -1;
+    return _run == DrumRun.bar ? _writing : _cursor ~/ drumSteps;
+  }
 
   int get _stepInBar => _cursor < 0 ? -1 : _cursor % drumSteps;
 
   @override
   void dispose() {
     stopDrumLoop();
+    widget.book.removeListener(_readSlots);
+    _slotName.dispose();
     super.dispose();
   }
 
-  /// The engine hands over a step of the song, not of a bar, and asks again
-  /// for each booking, so the bars may grow and shrink while it runs.
+  /// The engine hands over a step of the run, not of a bar, and asks again for
+  /// each booking, so the bars may grow and shrink while it runs. Playing one
+  /// bar reads the bar the grid is on, which means a card tapped mid-loop
+  /// changes what comes round next without a restart.
   List<ClickVoice> _voicesAt(int step) {
+    if (_run == DrumRun.bar) return _bars[_writing].voicesOn(step);
     final bar = step ~/ drumSteps;
     if (bar >= _bars.length) return const [];
     return _bars[bar].voicesOn(step % drumSteps);
   }
 
-  void _start() {
-    setState(() => _playing = true);
+  void _start(DrumRun run) {
+    setState(() {
+      _run = run;
+      _playing = true;
+      _cursor = -1;
+    });
     startDrumLoop(
       bpm: _bpm.toDouble(),
-      stepCount: () => _bars.length * drumSteps,
+      stepCount: () =>
+          _run == DrumRun.bar ? drumSteps : _bars.length * drumSteps,
       voicesAt: _voicesAt,
       onStep: (step) {
         if (mounted) setState(() => _cursor = step);
@@ -69,6 +136,16 @@ class _DrumMachineScreenState extends State<DrumMachineScreen> {
       _playing = false;
       _cursor = -1;
     });
+  }
+
+  /// What the space bar does: stop whatever is running, or start the run the
+  /// player last picked.
+  void togglePlay() {
+    if (_playing) {
+      _stop();
+    } else {
+      _start(_run);
+    }
   }
 
   void _setBpm(int bpm) {
@@ -110,10 +187,289 @@ class _DrumMachineScreenState extends State<DrumMachineScreen> {
     });
   }
 
+  /// The saved sets belong to whoever is signed in, and they come from the
+  /// site rather than this machine. A visitor gets the machine with nothing
+  /// kept, and the reason is said out loud rather than hidden: the moment to
+  /// make an account is while a beat you like is on screen.
+  Widget _slotSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final slots = _slots;
+    final signedIn = widget.book.isSignedIn;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                L.t(context, 'Saved beats'),
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            if (slots != null) Text('${slots.slots.length}/${DrumSlots.max}'),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (!signedIn) ...[
+          Text(
+            L.t(
+              context,
+              'An account keeps up to eight of these sets on the site, so they '
+              'are still there from another computer. Without one the grid '
+              'starts empty every time the page reloads.',
+            ),
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const Key('open-account'),
+              onPressed: widget.onOpenAccount,
+              icon: const Icon(Icons.person_add_alt),
+              label: Text(L.t(context, 'Make an account')),
+            ),
+          ),
+        ] else if (slots == null) ...[
+          Text(
+            L.t(context, 'Reading your saved beats.'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ] else ...[
+          _SlotField(
+            name: _slotName,
+            canSave: _slotName.text.trim().isNotEmpty && slots.hasRoom,
+            onSubmit: _saveSlot,
+          ),
+          const SizedBox(height: 8),
+          if (slots.slots.isEmpty)
+            Text(
+              L.t(context, 'Nothing saved yet.'),
+              style: theme.textTheme.bodySmall,
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final slot in slots.slots)
+                  InputChip(
+                    key: Key('slot-${slot.name}'),
+                    label: Text(_slotLabel(context, slot)),
+                    onPressed: () => _loadSlot(slot),
+                    onDeleted: () => _deleteSlot(slot.name),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 6),
+          Text(
+            slots.hasRoom
+                ? L.t(
+                    context,
+                    'Saving over a name you already used replaces that set. '
+                    'A chip loads its bars back into the grid.',
+                  )
+                : L.t(
+                    context,
+                    'Eight sets is the most one account keeps. Delete one to '
+                    'save another.',
+                  ),
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+
+  String _slotLabel(BuildContext context, DrumSlot slot) => L.f(
+    context,
+    slot.bars.length == 1 ? '{name} - {n} bar' : '{name} - {n} bars',
+    {'name': slot.name, 'n': '${slot.bars.length}'},
+  );
+
+  Future<void> _saveSlot() async {
+    final slots = _slots;
+    final name = _slotName.text.trim();
+    if (slots == null || name.isEmpty) return;
+    final saved = await slots.save(name, _bars);
+    if (!mounted) return;
+    if (saved) _slotName.clear();
+    setState(() {});
+    if (saved) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          L.t(context, 'This beat could not be saved. Check your connection.'),
+        ),
+      ),
+    );
+  }
+
+  /// Loading is a new song, so the playhead is parked until the next pass
+  /// arrives; the loop itself keeps running on whatever bars are now there.
+  void _loadSlot(DrumSlot slot) {
+    setState(() {
+      _bars
+        ..clear()
+        ..addAll([for (final bar in slot.bars) bar.copied()]);
+      _writing = 0;
+      _cursor = -1;
+    });
+  }
+
+  Future<void> _deleteSlot(String name) async {
+    final slots = _slots;
+    if (slots == null) return;
+    await slots.remove(name);
+    if (mounted) setState(() {});
+  }
+
+  Widget _tempoCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TempoRow(bpm: _bpm, onNudge: (delta) => _setBpm(_bpm + delta)),
+          TempoSlider(
+            bpm: _bpm,
+            min: _minBpm,
+            max: _maxBpm,
+            onChanged: _setBpm,
+          ),
+          TempoPresetChips(
+            bpm: _bpm,
+            onSelect: _setBpm,
+            trailing: _runButton(
+              DrumRun.bar,
+              context,
+              label: 'Play',
+              icon: Icons.bolt,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            L.t(context, 'The space bar drives whichever run is lit.'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One of the two Play buttons. The running one reads Stop, and pressing the
+  /// other hands the loop over to it, so a bar can be checked inside a song
+  /// without hunting for the button that started it.
+  Widget _runButton(
+    DrumRun run,
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+  }) {
+    final stopping = _playing && _run == run;
+    return FilledButton.tonalIcon(
+      key: Key('run-${run.name}'),
+      onPressed: () => stopping ? _stop() : _start(run),
+      icon: Icon(stopping ? Icons.stop : icon),
+      label: Text(L.t(context, stopping ? 'Stop' : label)),
+    );
+  }
+
+  Widget _barSection(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                L.t(context, 'Bars'),
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+            Text('${_bars.length}', style: theme.textTheme.titleSmall),
+          ],
+        ),
+        const SizedBox(height: 6),
+        BarStrip(
+          bars: _bars,
+          writing: _writing,
+          sounding: _sounding,
+          stepInBar: _stepInBar,
+          onSelect: (index) => setState(() => _writing = index),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _runButton(
+              DrumRun.song,
+              context,
+              label: 'Play all bars',
+              icon: Icons.play_arrow,
+            ),
+            ActionChip(
+              key: const Key('add-bar'),
+              avatar: const Icon(Icons.add),
+              label: Text(L.t(context, 'Add bar')),
+              onPressed: () => _addBar(),
+            ),
+            ActionChip(
+              key: const Key('copy-bar'),
+              avatar: const Icon(Icons.copy_all_outlined),
+              label: Text(L.t(context, 'Copy bar')),
+              onPressed: () => _addBar(copy: _bars[_writing].copied()),
+            ),
+            if (_bars.length > 1)
+              ActionChip(
+                key: const Key('delete-bar'),
+                avatar: const Icon(Icons.delete_outline),
+                label: Text(L.t(context, 'Delete bar')),
+                onPressed: _deleteBar,
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          L.t(
+            context,
+            'Play loops only the bar you picked. Play all bars loops the set '
+            'in order. A preset or Clear touches the bar being written.',
+          ),
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+
+  Widget _presetRow(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final pattern in drumPresets)
+          ActionChip(
+            label: Text(L.t(context, pattern.name)),
+            onPressed: () => _load(pattern),
+          ),
+        ActionChip(label: Text(L.t(context, 'Clear')), onPressed: _clear),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
 
     return SafeArea(
       child: ListView(
@@ -128,141 +484,17 @@ class _DrumMachineScreenState extends State<DrumMachineScreen> {
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '$_bpm',
-                        style: theme.textTheme.displayMedium?.copyWith(
-                          color: scheme.primary,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text('BPM', style: theme.textTheme.titleMedium),
-                    const SizedBox(width: 12),
-                    IconButton(
-                      tooltip: L.t(context, 'Slower'),
-                      onPressed: () => _setBpm(_bpm - 5),
-                      icon: const Icon(Icons.remove_circle_outline),
-                    ),
-                    IconButton(
-                      tooltip: L.t(context, 'Faster'),
-                      onPressed: () => _setBpm(_bpm + 5),
-                      icon: const Icon(Icons.add_circle_outline),
-                    ),
-                  ],
-                ),
-                Slider(
-                  value: _bpm.toDouble(),
-                  min: _minBpm.toDouble(),
-                  max: _maxBpm.toDouble(),
-                  divisions: _maxBpm - _minBpm,
-                  label: '$_bpm',
-                  onChanged: (value) => _setBpm(value.round()),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final preset in [60, 80, 100, 120, 160])
-                      ChoiceChip(
-                        label: Text('$preset'),
-                        selected: _bpm == preset,
-                        onSelected: (_) => _setBpm(preset),
-                      ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
-                      onPressed: _playing ? _stop : _start,
-                      icon: Icon(_playing ? Icons.stop : Icons.play_arrow),
-                      label: Text(L.t(context, _playing ? 'Stop' : 'Play')),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+          _tempoCard(context),
           const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  L.t(context, 'Bars'),
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-              Text('${_bars.length}', style: theme.textTheme.titleSmall),
-            ],
-          ),
-          const SizedBox(height: 6),
-          _BarStrip(
-            bars: _bars,
-            writing: _writing,
-            sounding: _sounding,
-            stepInBar: _stepInBar,
-            onSelect: (index) => setState(() => _writing = index),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ActionChip(
-                key: const Key('add-bar'),
-                avatar: const Icon(Icons.add),
-                label: Text(L.t(context, 'Add bar')),
-                onPressed: () => _addBar(),
-              ),
-              ActionChip(
-                key: const Key('copy-bar'),
-                avatar: const Icon(Icons.copy_all_outlined),
-                label: Text(L.t(context, 'Copy bar')),
-                onPressed: () => _addBar(copy: _bars[_writing].copied()),
-              ),
-              if (_bars.length > 1)
-                ActionChip(
-                  key: const Key('delete-bar'),
-                  avatar: const Icon(Icons.delete_outline),
-                  label: Text(L.t(context, 'Delete bar')),
-                  onPressed: _deleteBar,
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            L.t(
-              context,
-              'Play runs the bars in order, then loops back. A preset or Clear '
-              'only touches the bar being written.',
-            ),
-            style: theme.textTheme.bodySmall,
-          ),
+          _barSection(context),
+          const SizedBox(height: 22),
+          _slotSection(context),
           const SizedBox(height: 18),
           Text(L.t(context, 'Start from'), style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final pattern in drumPresets)
-                ActionChip(
-                  label: Text(L.t(context, pattern.name)),
-                  onPressed: () => _load(pattern),
-                ),
-              ActionChip(label: Text(L.t(context, 'Clear')), onPressed: _clear),
-            ],
-          ),
+          _presetRow(context),
           const SizedBox(height: 18),
-          _Grid(
+          DrumGrid(
             hits: _bars[_writing].hits,
             current: _sounding == _writing ? _stepInBar : -1,
             onTapCell: _toggle,
@@ -278,295 +510,45 @@ class _DrumMachineScreenState extends State<DrumMachineScreen> {
   }
 }
 
-/// The song as a row of cards: the bar being written is outlined, and the one
-/// the playhead has reached lights up step by step.
-class _BarStrip extends StatelessWidget {
-  static const double _cellWidth = 5;
-  static const double _cellGap = 2;
+/// A name and the button that files the current bars under it.
+class _SlotField extends StatelessWidget {
+  final TextEditingController name;
+  final bool canSave;
+  final VoidCallback onSubmit;
 
-  final List<DrumBar> bars;
-  final int writing;
-  final int sounding;
-  final int stepInBar;
-  final ValueChanged<int> onSelect;
-
-  const _BarStrip({
-    required this.bars,
-    required this.writing,
-    required this.sounding,
-    required this.stepInBar,
-    required this.onSelect,
+  const _SlotField({
+    required this.name,
+    required this.canSave,
+    required this.onSubmit,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      key: const Key('drum-bars'),
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (var index = 0; index < bars.length; index++)
-            Padding(
-              padding: EdgeInsets.only(right: index + 1 == bars.length ? 0 : 8),
-              child: _BarCard(
-                key: Key('bar-card-$index'),
-                index: index,
-                bar: bars[index],
-                title: '${L.t(context, 'Bar')} ${index + 1}',
-                selected: index == writing,
-                sounding: index == sounding,
-                current: index == sounding ? stepInBar : -1,
-                onTap: () => onSelect(index),
-              ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: TextField(
+            key: const Key('slot-name'),
+            controller: name,
+            maxLength: 20,
+            decoration: InputDecoration(
+              labelText: L.t(context, 'Name this beat'),
+              counterText: '',
+              isDense: true,
+              border: const OutlineInputBorder(),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A bar at a glance: the map under the number is one cell per step, and a
-/// cell is as bright as there are drums on that step.
-class _BarCard extends StatelessWidget {
-  static const double _cell = _BarStrip._cellWidth;
-  static const double _gap = _BarStrip._cellGap;
-
-  /// Sixteen cells at five points with a two-point gap between them.
-  static double get _mapWidth => drumSteps * _cell + (drumSteps - 1) * _gap;
-
-  final int index;
-  final DrumBar bar;
-  final String title;
-  final bool selected;
-  final bool sounding;
-  final int current;
-  final VoidCallback onTap;
-
-  const _BarCard({
-    super.key,
-    required this.index,
-    required this.bar,
-    required this.title,
-    required this.selected,
-    required this.sounding,
-    required this.current,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
-        padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
-        decoration: BoxDecoration(
-          color: selected
-              ? scheme.primary.withValues(alpha: 0.12)
-              : scheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: sounding
-                ? scheme.onSurface
-                : scheme.primary.withValues(alpha: selected ? 0.8 : 0.18),
-            width: sounding ? 2 : 1,
+            onSubmitted: (_) => onSubmit(),
           ),
         ),
-        child: Column(
-          children: [
-            Text(
-              title,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: selected ? scheme.primary : null,
-                fontWeight: selected ? FontWeight.w700 : null,
-              ),
-            ),
-            const SizedBox(height: 5),
-            SizedBox(
-              width: _mapWidth,
-              child: Row(
-                spacing: _gap,
-                children: [
-                  for (var step = 0; step < drumSteps; step++)
-                    Container(
-                      key: Key('bar-$index-$step'),
-                      width: _cell,
-                      height: step % 4 == 0 ? 13 : 9,
-                      decoration: BoxDecoration(
-                        color: bar.soundsOn(step) == 0
-                            ? scheme.onSurface.withValues(alpha: 0.08)
-                            : scheme.primary.withValues(
-                                alpha: switch (bar.soundsOn(step)) {
-                                  1 => 0.45,
-                                  2 => 0.7,
-                                  _ => 1,
-                                },
-                              ),
-                        borderRadius: BorderRadius.circular(2),
-                        // The step the song is on, marked without changing the
-                        // width of the map.
-                        border: step == current
-                            ? Border.all(color: scheme.onSurface, width: 1.5)
-                            : null,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(width: 10),
+        FilledButton.icon(
+          key: const Key('save-slot'),
+          onPressed: canSave ? onSubmit : null,
+          icon: const Icon(Icons.save_outlined),
+          label: Text(L.t(context, 'Save')),
         ),
-      ),
-    );
-  }
-}
-
-/// The lanes down the left, the steps across, and the beat every fourth cell.
-class _Grid extends StatelessWidget {
-  /// Wide enough that even 'Semi-closed Hi-hat' keeps to one line.
-  static const double _labelWidth = 120;
-  static const double _cellHeight = 30;
-  static const double _rowGap = 4;
-
-  /// Below this a cell is too small for a thumb, so the steps scroll sideways
-  /// instead of shrinking further. The lane names stay put on the left.
-  static const double _minCellWidth = 40;
-
-  final Map<ClickVoice, Set<int>> hits;
-  final int current;
-  final void Function(ClickVoice lane, int step) onTapCell;
-
-  const _Grid({
-    required this.hits,
-    required this.current,
-    required this.onTapCell,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final room = constraints.maxWidth - _labelWidth;
-        final cell = (room / drumSteps) < _minCellWidth
-            ? _minCellWidth
-            : room / drumSteps;
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Column(
-              children: [
-                for (final lane in drumLanes)
-                  SizedBox(
-                    width: _labelWidth,
-                    height: _cellHeight + _rowGap,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L.t(context, lane.label),
-                        style: theme.textTheme.labelMedium,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            SizedBox(
-              width: room,
-              height: drumLanes.length * (_cellHeight + _rowGap),
-              child: SingleChildScrollView(
-                key: const Key('drum-steps'),
-                scrollDirection: Axis.horizontal,
-                child: Column(
-                  children: [
-                    for (final lane in drumLanes)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: _rowGap),
-                        child: Row(
-                          children: [
-                            for (var step = 0; step < drumSteps; step++)
-                              SizedBox(
-                                width: cell,
-                                child: Padding(
-                                  padding: EdgeInsets.only(
-                                    left: 2,
-                                    right: step % 4 == 3 ? 6 : 2,
-                                  ),
-                                  child: _Cell(
-                                    key: Key('drum-${lane.name}-$step'),
-                                    on: hits[lane]!.contains(step),
-                                    beat: step % 4 == 0,
-                                    playing: step == current,
-                                    color: scheme.primary,
-                                    dim: scheme.surfaceContainerHighest,
-                                    onTap: () => onTapCell(lane, step),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _Cell extends StatelessWidget {
-  final bool on;
-  final bool beat;
-  final bool playing;
-  final Color color;
-  final Color dim;
-  final VoidCallback onTap;
-
-  const _Cell({
-    super.key,
-    required this.on,
-    required this.beat,
-    required this.playing,
-    required this.color,
-    required this.dim,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 90),
-        height: 30,
-        decoration: BoxDecoration(
-          // The beat cells keep their full colour and the three steps after
-          // them fade back, so the eye reads the grid four cells at a time.
-          color: on
-              ? color
-              : playing
-              ? color.withValues(alpha: 0.22)
-              : beat
-              ? dim
-              : dim.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: playing
-                ? scheme.onSurface
-                : color.withValues(alpha: on ? 0.5 : 0.16),
-            width: playing ? 2 : 1,
-          ),
-        ),
-      ),
+      ],
     );
   }
 }
