@@ -37,6 +37,11 @@ const _items = <_RailItem>[
   _RailItem(AppSection.statistics, Icon(Icons.insights), 'STATISTICS'),
 ];
 
+/// The shell keeps its bottom-left buttons clear of the strip, so it needs the
+/// same widths the rail animates between.
+const collapsedRailWidth = 62.0;
+const expandedRailWidth = 214.0;
+
 /// Hamburger strip that widens into a labelled menu when tapped.
 class NavRail extends StatelessWidget {
   final bool expanded;
@@ -59,7 +64,7 @@ class NavRail extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
-      width: expanded ? 214 : 62,
+      width: expanded ? expandedRailWidth : collapsedRailWidth,
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: const BorderRadius.only(topRight: Radius.circular(26)),

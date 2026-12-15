@@ -194,8 +194,10 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
             ),
+            // The rail runs the full height, so a gear pinned to the corner
+            // would sit on top of the last section and swallow its taps.
             Positioned(
-              left: 12,
+              left: 12 + (_railOpen ? expandedRailWidth : collapsedRailWidth),
               bottom: 12,
               child: SettingsFab(
                 onLang: widget.onLang,
@@ -294,7 +296,7 @@ class _AppShellState extends State<AppShell> {
             children: [
               Positioned.fill(
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 62),
+                  padding: const EdgeInsets.only(left: collapsedRailWidth),
                   child: _pages(),
                 ),
               ),

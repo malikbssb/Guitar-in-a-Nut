@@ -8,8 +8,10 @@ import 'package:projet_ecole/metronome/metronome_screen.dart';
 import 'package:projet_ecole/neck/neck_screen.dart';
 import 'package:projet_ecole/quiz/quiz_screen.dart';
 import 'package:projet_ecole/roadmap/roadmap_screen.dart';
+import 'package:projet_ecole/stats/stats_screen.dart';
 import 'package:projet_ecole/theory/theory_screen.dart';
 import 'package:projet_ecole/tuner/tuner_screen.dart';
+import 'package:projet_ecole/widgets/nav_rail.dart';
 import 'package:projet_ecole/widgets/settings_fab.dart';
 import 'package:projet_ecole/widgets/wood_logo.dart';
 
@@ -73,6 +75,45 @@ void main() {
         inScreen(QuizScreen, find.text('A different quiz every time')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('the last rail section stays tappable on a phone', (
+      tester,
+    ) async {
+      // A tall desktop window hides this: eight sections then sit well above
+      // the corner buttons. On a laptop the strip runs out of room.
+      await pumpApp(tester, size: const Size(390, 560));
+      await skipToTools(tester);
+
+      final railIcon = find.descendant(
+        of: find.byType(NavRail),
+        matching: find.byIcon(Icons.insights),
+      );
+      await tester.scrollUntilVisible(
+        railIcon,
+        58,
+        scrollable: find.descendant(
+          of: find.byType(NavRail),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .getRect(find.byType(SettingsFab))
+            .overlaps(tester.getRect(railIcon)),
+        isFalse,
+      );
+
+      await tester.tap(railIcon);
+      await tester.pumpAndSettle();
+
+      // The gear used to sit on top of this icon, so the tap opened settings
+      // instead of the page.
+      expect(find.text('Settings'), findsNothing);
+      expect(find.text('Language'), findsNothing);
+      expect(inScreen(StatsScreen, find.text('Statistics')), findsOneWidget);
     });
 
     testWidgets('the wooden logo returns to the tuner', (tester) async {

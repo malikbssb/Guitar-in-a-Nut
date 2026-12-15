@@ -24,8 +24,6 @@ class StartScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
       floatingActionButton: ThemeFab(
         lightMode: lightMode,
@@ -35,81 +33,13 @@ class StartScreen extends StatelessWidget {
         children: [
           Positioned.fill(
             child: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 520),
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const WoodLogo(height: 84),
-                        const SizedBox(height: 18),
-                        Text(
-                          L.t(
-                            context,
-                            'A tuner, the chords you actually need, and a '
-                            'quiz to check what stuck.',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 32),
-                        Card(
-                          color: theme.colorScheme.surfaceContainer,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            side: BorderSide(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.12,
-                              ),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  L.t(context, 'Are you a complete beginner?'),
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 16),
-                                FilledButton.icon(
-                                  onPressed: onBeginner,
-                                  icon: const Icon(Icons.school),
-                                  label: Text(
-                                    L.t(
-                                      context,
-                                      'Yes, teach me the basics first',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: onReady,
-                                  icon: const Icon(Icons.tune),
-                                  label: Text(
-                                    L.t(context, 'No, take me to the tools'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        Text(
-                          L.t(
-                            context,
-                            'You can open the same page later from the menu.',
-                          ),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+              // A laptop window is often too short for the whole card, so the
+              // column scrolls instead of overflowing.
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight),
+                    child: Center(child: _intro(context)),
                   ),
                 ),
               ),
@@ -121,6 +51,77 @@ class StartScreen extends StatelessWidget {
             child: SettingsFab(onLang: onLang, onToggleTheme: onToggleTheme),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _intro(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const WoodLogo(height: 84),
+            const SizedBox(height: 18),
+            Text(
+              L.t(
+                context,
+                'A tuner, the chords you actually need, and a '
+                'quiz to check what stuck.',
+              ),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 32),
+            Card(
+              color: theme.colorScheme.surfaceContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      L.t(context, 'Are you a complete beginner?'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: onBeginner,
+                      icon: const Icon(Icons.school),
+                      label: Text(
+                        L.t(context, 'Yes, teach me the basics first'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: onReady,
+                      icon: const Icon(Icons.tune),
+                      label: Text(L.t(context, 'No, take me to the tools')),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Text(
+              L.t(context, 'You can open the same page later from the menu.'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
   }
