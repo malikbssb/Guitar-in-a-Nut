@@ -19,6 +19,9 @@ const _shots = <(String, int, int)>[
   ('neck-scale', 1240, 1700),
   ('neck24', 1240, 1700),
   ('neck-zoom', 1240, 1700),
+  // The strip and the corner buttons only collide at a laptop height, which no
+  // wide shot can show. Only the shell fragments draw the rail.
+  ('narrow', 390, 620),
   ('quiz', 1240, 1700),
   ('ear', 1240, 1700),
   ('metronome', 1240, 1000),

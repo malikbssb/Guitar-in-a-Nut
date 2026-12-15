@@ -54,6 +54,10 @@ The space bar starts and stops whatever is running — the metronome click or th
 | --- | --- |
 | ![Statistics](shots/h_stats.png) | ![Saved beats](shots/h_drum-slots.png) |
 
+| The strip at the height of a laptop window | |
+| --- | --- |
+| ![Narrow shell](shots/h_narrow.png) | All eight sections stay above the fold line of the corner buttons. |
+
 
 ## Tunings
 

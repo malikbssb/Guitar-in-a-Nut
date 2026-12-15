@@ -115,6 +115,7 @@ class _PreviewAppState extends State<_PreviewApp> {
   Widget _body(String page) {
     if (page.isEmpty ||
         page == 'home' ||
+        page == 'narrow' ||
         page == 'light' ||
         page == 'settings-light') {
       return AppShell(
