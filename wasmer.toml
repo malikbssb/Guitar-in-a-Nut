@@ -1,7 +1,19 @@
 [package]
 name = "malikbssb/guitar-in-a-nut"
-version = "0.5.0"
+version = "0.6.0"
 description = "Guitar in a Nut: tuner, chords, neck, ear training, metronome and drum machine"
 
 [dependencies]
 "wasmer/static-web-server" = "^2"
+
+[fs]
+"/public" = "."
+"/settings" = "settings"
+
+[[command]]
+name = "script"
+module = "wasmer/static-web-server:webserver"
+runner = "https://webc.org/runner/wasi"
+
+[command.annotations.wasi]
+main-args = ["-w", "/settings/config.toml"]
