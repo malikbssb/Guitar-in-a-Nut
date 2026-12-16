@@ -94,16 +94,10 @@ List<Object?> _encode(List<DrumBar> bars) => [
 /// dropped rather than guessed at.
 List<DrumBar> _bars(Object? raw) => raw is! List
     ? const []
-    : [
-        for (final entry in raw)
-          DrumBar({
-            for (final lane in drumLanes)
-              lane: {
-                for (final step
-                    in (Map<String, dynamic>.from(entry as Map)[lane.name]
-                            as List? ??
-                        const []))
-                  step as int,
-              },
-          }),
-      ];
+    : [for (final entry in raw) _bar(Map<String, dynamic>.from(entry as Map))];
+
+DrumBar _bar(Map<String, dynamic> row) =>
+    DrumBar({for (final lane in drumLanes) lane: _steps(row[lane.name])});
+
+Set<int> _steps(Object? raw) =>
+    raw is! List ? const {} : {for (final step in raw) step as int};

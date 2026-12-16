@@ -116,28 +116,31 @@ String _stringNote(Tuning tuning, int index) {
   return index <= 2 ? 'E (low)' : 'E (high)';
 }
 
+/// One question per tuning per string: the note the open string sounds.
+Question _openStringQuestion(Tuning tuning, int string, math.Random random) {
+  final midi = tuning.openMidis[string];
+  final labels = [for (var i = 0; i < 6; i++) _stringNote(tuning, i)];
+  final choice = nearOptions(labels[string], labels, random);
+
+  return Question(
+    prompt:
+        'In ${tuning.name}, which note does the open '
+        '${stringNumbers[string]} string play?',
+    kind: QuizKind.tunings,
+    options: choice.options,
+    answerIndex: choice.answerIndex,
+    explanation:
+        'String ${stringNumbers[string]} is tuned to '
+        '${PitchNames.withOctave(midi)}, '
+        '${PitchNames.frequencyOf(midi).toStringAsFixed(1)} Hz. '
+        '${tuning.hint}',
+  );
+}
+
 List<Question> tuningQuestions(math.Random random) => [
   for (final tuning in tunings)
     for (var string = 0; string < 6; string++)
-      () {
-        final midi = tuning.openMidis[string];
-        final labels = [for (var i = 0; i < 6; i++) _stringNote(tuning, i)];
-        final choice = nearOptions(labels[string], labels, random);
-
-        return Question(
-          prompt:
-              'In ${tuning.name}, which note does the open '
-              '${stringNumbers[string]} string play?',
-          kind: QuizKind.tunings,
-          options: choice.options,
-          answerIndex: choice.answerIndex,
-          explanation:
-              'String ${stringNumbers[string]} is tuned to '
-              '${PitchNames.withOctave(midi)}, '
-              '${PitchNames.frequencyOf(midi).toStringAsFixed(1)} Hz. '
-              '${tuning.hint}',
-        );
-      }(),
+      _openStringQuestion(tuning, string, random),
   const Question(
     prompt: 'What changes when a guitar goes from E standard to Drop D?',
     kind: QuizKind.tunings,

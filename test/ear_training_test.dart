@@ -14,8 +14,59 @@ import 'package:projet_ecole/widgets/theme_fab.dart';
 
 import 'helpers.dart';
 
+// Every mode, over several seeds: four unique options, one answer and a
+// sentence that explains the sound. The check runs across every round at once,
+// so it lives outside the test body rather than as three loops inside each
+// other.
+void expectGeneratedQuestion(EarQuestion question, String modeName) {
+  expect(
+    question.options,
+    hasLength(4),
+    reason: '$modeName - ${question.prompt}',
+  );
+  expect(
+    question.options.toSet(),
+    hasLength(4),
+    reason: '$modeName - ${question.prompt} - ${question.options}',
+  );
+  expect(question.answerIndex, inInclusiveRange(0, 3), reason: question.prompt);
+  expect(question.explanation, isNotEmpty, reason: question.prompt);
+}
+
+void expectEveryGeneratedEarRound() {
+  final cases = [
+    for (final mode in EarMode.values)
+      for (final seed in [7, 21, 88, 500]) (mode, seed),
+  ];
+  for (final (mode, seed) in cases) {
+    final round = earQuestionsFor(mode, seed: seed);
+    expect(round, hasLength(earRoundLength(mode)), reason: mode.name);
+    for (final question in round) {
+      expectGeneratedQuestion(question, mode.name);
+    }
+  }
+}
+
+// At this level the open string round only asks for A, D or G, so one of those
+// three is always right and the other two reveal the answer.
+void expectExpertOutcome(WidgetTester tester, bool correct) {
+  if (correct) {
+    expect(inScreen(EarTrainingScreen, find.text('Score: 1')), findsOneWidget);
+  } else {
+    expect(
+      inScreen(EarTrainingScreen, find.textContaining('Answer:')),
+      findsOneWidget,
+    );
+    expect(
+      inScreen(EarTrainingScreen, find.textContaining('You wrote')),
+      findsOneWidget,
+    );
+    expect(inScreen(EarTrainingScreen, find.text('Score: 0')), findsOneWidget);
+  }
+}
+
 void main() {
-  group('ear training and theme', () {
+  group('ear training intro and rounds', () {
     testWidgets('the intro offers four rounds and an answer scores', (
       tester,
     ) async {
@@ -106,7 +157,9 @@ void main() {
 
       expect(inScreen(EarTrainingScreen, find.text('20 / 20')), findsOneWidget);
     });
+  });
 
+  group('ear training expert typed answers', () {
     testWidgets('expert asks for a typed answer instead of four options', (
       tester,
     ) async {
@@ -134,8 +187,6 @@ void main() {
         findsOneWidget,
       );
 
-      // At this level the open string round only asks for A, D or G, so one
-      // of those three is always right and the other two reveal the answer.
       final notes = inScreen(
         EarTrainingScreen,
         find.byKey(const Key('typed-answer')),
@@ -152,29 +203,13 @@ void main() {
         EarTrainingScreen,
         find.textContaining('Correct'),
       ).evaluate().isNotEmpty;
-      if (correct) {
-        expect(
-          inScreen(EarTrainingScreen, find.text('Score: 1')),
-          findsOneWidget,
-        );
-      } else {
-        expect(
-          inScreen(EarTrainingScreen, find.textContaining('Answer:')),
-          findsOneWidget,
-        );
-        expect(
-          inScreen(EarTrainingScreen, find.textContaining('You wrote')),
-          findsOneWidget,
-        );
-        expect(
-          inScreen(EarTrainingScreen, find.text('Score: 0')),
-          findsOneWidget,
-        );
-      }
+      expectExpertOutcome(tester, correct);
       expect(tester.widget<TextField>(notes).controller!.text, 'A');
       expect(tester.widget<TextField>(notes).enabled, isFalse);
     });
+  });
 
+  group('ear training generated round data', () {
     test('each generated round asks about four options of its own kind', () {
       final strings = earQuestionsFor(EarMode.openStrings, seed: 7);
       expect(strings, hasLength(earRoundLength(EarMode.openStrings)));
@@ -214,32 +249,7 @@ void main() {
         greaterThan(3),
       );
 
-      // Every mode, over several seeds: four unique options, one answer and a
-      // sentence that explains the sound.
-      for (final mode in EarMode.values) {
-        for (final seed in [7, 21, 88, 500]) {
-          final round = earQuestionsFor(mode, seed: seed);
-          expect(round, hasLength(earRoundLength(mode)), reason: mode.name);
-          for (final question in round) {
-            expect(
-              question.options,
-              hasLength(4),
-              reason: '${mode.name} - ${question.prompt}',
-            );
-            expect(
-              question.options.toSet(),
-              hasLength(4),
-              reason: '${mode.name} - ${question.prompt} - ${question.options}',
-            );
-            expect(
-              question.answerIndex,
-              inInclusiveRange(0, 3),
-              reason: question.prompt,
-            );
-            expect(question.explanation, isNotEmpty, reason: question.prompt);
-          }
-        }
-      }
+      expectEveryGeneratedEarRound();
 
       // The pools are big enough for a fresh order every time.
       expect(
@@ -262,7 +272,9 @@ void main() {
         expect(answers(mode, 7), isNot(answers(mode, 1234)), reason: mode.name);
       }
     });
+  });
 
+  group('ear training difficulty levels', () {
     test('the difficulty levels narrow what the ear can be asked about', () {
       for (final mode in EarMode.values) {
         final easy = earPoolSize(mode, level: QuizLevel.easy);
@@ -316,7 +328,9 @@ void main() {
         expect(identical(chords[i], chords[i - 1]), isFalse, reason: '$i');
       }
     });
+  });
 
+  group('theme switching', () {
     testWidgets('the bottom right button switches to light mode', (
       tester,
     ) async {

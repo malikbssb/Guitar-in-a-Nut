@@ -18,7 +18,7 @@ import 'package:projet_ecole/widgets/wood_logo.dart';
 import 'helpers.dart';
 
 void main() {
-  group('navigation', () {
+  group('the entry screen and the beginner path', () {
     testWidgets('the entry screen sends a beginner to the theory page', (
       tester,
     ) async {
@@ -54,7 +54,9 @@ void main() {
       expect(find.byType(AppShell), findsOneWidget);
       expect(inScreen(TunerScreen, find.text('Start')), findsOneWidget);
     });
+  });
 
+  group('the nav rail', () {
     testWidgets('the hamburger strip widens into the menu', (tester) async {
       await pumpApp(tester);
       await skipToTools(tester);
@@ -76,7 +78,10 @@ void main() {
         findsOneWidget,
       );
     });
+  });
 
+  // Its own group: this is the layout regression, not a walk through the menu.
+  group('the nav rail in a short window', () {
     testWidgets('the last rail section stays tappable on a phone', (
       tester,
     ) async {
@@ -115,7 +120,9 @@ void main() {
       expect(find.text('Language'), findsNothing);
       expect(inScreen(StatsScreen, find.text('Statistics')), findsOneWidget);
     });
+  });
 
+  group('the wooden logo', () {
     testWidgets('the wooden logo returns to the tuner', (tester) async {
       await pumpApp(tester);
       await skipToTools(tester);
@@ -130,7 +137,9 @@ void main() {
 
       expect(inScreen(TunerScreen, find.text('Start')), findsOneWidget);
     });
+  });
 
+  group('the LEARN roadmap', () {
     testWidgets('the from-scratch plan lives in LEARN and walks into the '
         'pages it names', (tester) async {
       await openSection(tester, 'LEARN');

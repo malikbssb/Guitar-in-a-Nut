@@ -52,24 +52,37 @@ List<Question> quizRound({
     var taken = 0;
     for (final kind in kinds) {
       if (round.length == count) break;
-      final bucket = buckets[kind]!;
-      final waiting = <Question>[];
-      while (bucket.isNotEmpty) {
-        final candidate = bucket.removeLast();
-        if (!allowRepeats && asked.contains(candidate.prompt)) {
-          waiting.add(candidate);
-          continue;
-        }
-        asked.add(candidate.prompt);
-        round.add(_freshen(candidate, random));
-        taken++;
-        break;
-      }
-      bucket.addAll(waiting);
+      final candidate = _untried(buckets[kind]!, asked, allowRepeats);
+      if (candidate == null) continue;
+      asked.add(candidate.prompt);
+      round.add(_freshen(candidate, random));
+      taken++;
     }
     if (taken == 0) allowRepeats = true;
   }
   return round;
+}
+
+/// The first card of a bucket whose wording this round has not used yet, with
+/// the ones skipped on the way to it put back at the bottom.
+Question? _untried(
+  List<Question> bucket,
+  Set<String> asked,
+  bool allowRepeats,
+) {
+  final waiting = <Question>[];
+  Question? picked;
+  while (bucket.isNotEmpty) {
+    final candidate = bucket.removeLast();
+    if (!allowRepeats && asked.contains(candidate.prompt)) {
+      waiting.add(candidate);
+      continue;
+    }
+    picked = candidate;
+    break;
+  }
+  bucket.addAll(waiting);
+  return picked;
 }
 
 Question _freshen(Question question, math.Random random) {

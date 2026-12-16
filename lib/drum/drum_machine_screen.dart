@@ -9,6 +9,7 @@ import 'bar_strip.dart';
 import 'drum_grid.dart';
 import 'drum_patterns.dart';
 import 'drum_slots.dart';
+import 'saved_beats_card.dart';
 
 /// What the space bar and the two Play buttons choose between: the whole set
 /// of bars, or only the one the grid is showing.
@@ -186,107 +187,6 @@ class DrumMachineScreenState extends State<DrumMachineScreen> {
       _cursor = -1;
     });
   }
-
-  /// The saved sets belong to whoever is signed in, and they come from the
-  /// site rather than this machine. A visitor gets the machine with nothing
-  /// kept, and the reason is said out loud rather than hidden: the moment to
-  /// make an account is while a beat you like is on screen.
-  Widget _slotSection(BuildContext context) {
-    final theme = Theme.of(context);
-    final slots = _slots;
-    final signedIn = widget.book.isSignedIn;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                L.t(context, 'Saved beats'),
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
-            if (slots != null) Text('${slots.slots.length}/${DrumSlots.max}'),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (!signedIn) ...[
-          Text(
-            L.t(
-              context,
-              'An account keeps up to eight of these sets on the site, so they '
-              'are still there from another computer. Without one the grid '
-              'starts empty every time the page reloads.',
-            ),
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              key: const Key('open-account'),
-              onPressed: widget.onOpenAccount,
-              icon: const Icon(Icons.person_add_alt),
-              label: Text(L.t(context, 'Make an account')),
-            ),
-          ),
-        ] else if (slots == null) ...[
-          Text(
-            L.t(context, 'Reading your saved beats.'),
-            style: theme.textTheme.bodySmall,
-          ),
-        ] else ...[
-          _SlotField(
-            name: _slotName,
-            canSave: _slotName.text.trim().isNotEmpty && slots.hasRoom,
-            onSubmit: _saveSlot,
-          ),
-          const SizedBox(height: 8),
-          if (slots.slots.isEmpty)
-            Text(
-              L.t(context, 'Nothing saved yet.'),
-              style: theme.textTheme.bodySmall,
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final slot in slots.slots)
-                  InputChip(
-                    key: Key('slot-${slot.name}'),
-                    label: Text(_slotLabel(context, slot)),
-                    onPressed: () => _loadSlot(slot),
-                    onDeleted: () => _deleteSlot(slot.name),
-                  ),
-              ],
-            ),
-          const SizedBox(height: 6),
-          Text(
-            slots.hasRoom
-                ? L.t(
-                    context,
-                    'Saving over a name you already used replaces that set. '
-                    'A chip loads its bars back into the grid.',
-                  )
-                : L.t(
-                    context,
-                    'Eight sets is the most one account keeps. Delete one to '
-                    'save another.',
-                  ),
-            style: theme.textTheme.bodySmall,
-          ),
-        ],
-      ],
-    );
-  }
-
-  String _slotLabel(BuildContext context, DrumSlot slot) => L.f(
-    context,
-    slot.bars.length == 1 ? '{name} - {n} bar' : '{name} - {n} bars',
-    {'name': slot.name, 'n': '${slot.bars.length}'},
-  );
 
   Future<void> _saveSlot() async {
     final slots = _slots;
@@ -488,7 +388,15 @@ class DrumMachineScreenState extends State<DrumMachineScreen> {
           const SizedBox(height: 22),
           _barSection(context),
           const SizedBox(height: 22),
-          _slotSection(context),
+          SavedBeatsCard(
+            slots: _slots,
+            signedIn: widget.book.isSignedIn,
+            name: _slotName,
+            onSave: _saveSlot,
+            onLoad: _loadSlot,
+            onDelete: _deleteSlot,
+            onOpenAccount: widget.onOpenAccount,
+          ),
           const SizedBox(height: 18),
           Text(L.t(context, 'Start from'), style: theme.textTheme.titleSmall),
           const SizedBox(height: 6),
@@ -506,49 +414,6 @@ class DrumMachineScreenState extends State<DrumMachineScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// A name and the button that files the current bars under it.
-class _SlotField extends StatelessWidget {
-  final TextEditingController name;
-  final bool canSave;
-  final VoidCallback onSubmit;
-
-  const _SlotField({
-    required this.name,
-    required this.canSave,
-    required this.onSubmit,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: TextField(
-            key: const Key('slot-name'),
-            controller: name,
-            maxLength: 20,
-            decoration: InputDecoration(
-              labelText: L.t(context, 'Name this beat'),
-              counterText: '',
-              isDense: true,
-              border: const OutlineInputBorder(),
-            ),
-            onSubmitted: (_) => onSubmit(),
-          ),
-        ),
-        const SizedBox(width: 10),
-        FilledButton.icon(
-          key: const Key('save-slot'),
-          onPressed: canSave ? onSubmit : null,
-          icon: const Icon(Icons.save_outlined),
-          label: Text(L.t(context, 'Save')),
-        ),
-      ],
     );
   }
 }

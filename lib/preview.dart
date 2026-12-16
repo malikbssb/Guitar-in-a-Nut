@@ -137,6 +137,19 @@ class _PreviewAppState extends State<_PreviewApp> {
       );
     }
 
+    return Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 980),
+          child: _screen(page),
+        ),
+      ),
+    );
+  }
+
+  /// Every other fragment is a single screen, boxed to the width the shell
+  /// gives its content so a capture matches what the app draws.
+  Widget _screen(String page) {
     final tuning = tunings.first;
     void noop() {}
 
@@ -167,7 +180,7 @@ class _PreviewAppState extends State<_PreviewApp> {
       onToggleHighlight: (_) {},
     );
 
-    final screen = switch (page) {
+    return switch (page) {
       'learn' => lesson(null),
       'learn-chord' => lesson(1),
       'learn-scale' => lesson(2),
@@ -202,14 +215,5 @@ class _PreviewAppState extends State<_PreviewApp> {
       'neck-zoom' => neck(zoom: true),
       _ => neck(),
     };
-
-    return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 980),
-          child: screen,
-        ),
-      ),
-    );
   }
 }

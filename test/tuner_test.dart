@@ -18,7 +18,7 @@ Future<void> pumpArrows(WidgetTester tester, TunerReadout readout) async {
 }
 
 void main() {
-  group('tuner', () {
+  group('tuner the open strings', () {
     testWidgets('the six open strings are printed above the readout', (
       tester,
     ) async {
@@ -52,7 +52,9 @@ void main() {
         findsOneWidget,
       );
     });
+  });
 
+  group('tuner the tuning menu', () {
     testWidgets('the tuning menu changes the target notes', (tester) async {
       await pumpApp(tester);
       await skipToTools(tester);
@@ -94,7 +96,9 @@ void main() {
 
       expect(find.text('Why that one?'), findsOneWidget);
     });
+  });
 
+  group('tuner the needle', () {
     testWidgets('a flat note fills the left side and points up to the pitch', (
       tester,
     ) async {

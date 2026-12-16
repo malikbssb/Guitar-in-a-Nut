@@ -5,7 +5,7 @@ import 'package:projet_ecole/metronome/metronome_screen.dart';
 import 'helpers.dart';
 
 void main() {
-  group('metronome', () {
+  group('metronome controls', () {
     testWidgets('tempo, bar length and click are all the player\'s', (
       tester,
     ) async {
@@ -70,7 +70,9 @@ void main() {
         findsOneWidget,
       );
     });
+  });
 
+  group('metronome accent on beat one', () {
     testWidgets('beat one is stressed until the player says otherwise', (
       tester,
     ) async {
@@ -111,7 +113,9 @@ void main() {
 
       expect(inScreen(MetronomeScreen, find.text('Start')), findsOneWidget);
     });
+  });
 
+  group('metronome start and stop', () {
     testWidgets('start counts the beats and stop silences the click', (
       tester,
     ) async {

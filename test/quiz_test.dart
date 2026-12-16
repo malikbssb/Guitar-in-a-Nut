@@ -7,16 +7,41 @@ import 'package:projet_ecole/widgets/option_button.dart';
 
 import 'helpers.dart';
 
-void main() {
-  group('quiz', () {
-    Future<void> openQuiz(WidgetTester tester) async {
-      await pumpApp(tester);
-      await skipToTools(tester);
-      await openRail(tester);
-      await tester.tap(find.text('QUIZ'));
-      await tester.pumpAndSettle();
-    }
+Future<void> openQuiz(WidgetTester tester) async {
+  await pumpApp(tester);
+  await skipToTools(tester);
+  await openRail(tester);
+  await tester.tap(find.text('QUIZ'));
+  await tester.pumpAndSettle();
+}
 
+// Expert keeps only the answers worth typing and every level only reaches its
+// own tier, so the per-question check runs across every level from here rather
+// than nesting three loops inside the test body.
+void expectLevelQuestion(Question question, QuizLevel level) {
+  expect(
+    question.tier,
+    lessThanOrEqualTo(level.topTier),
+    reason: '${level.name} - ${question.prompt}',
+  );
+  final answer = question.options[question.answerIndex];
+  if (level.isTyped) {
+    expect(isTypeable(answer), isTrue, reason: question.prompt);
+  }
+}
+
+void expectEveryLevelDrawsOnlyWhatItMayAsk() {
+  for (final level in QuizLevel.values) {
+    final round = quizRound(count: 10, seed: 11, level: level);
+    expect(round, hasLength(10), reason: level.name);
+    for (final question in round) {
+      expectLevelQuestion(question, level);
+    }
+  }
+}
+
+void main() {
+  group('quiz intro and level pool', () {
     testWidgets('the intro draws a round of the length you pick', (
       tester,
     ) async {
@@ -74,7 +99,9 @@ void main() {
         findsOneWidget,
       );
     });
+  });
 
+  group('quiz expert typed answer', () {
     testWidgets('expert swaps the four options for a typed answer', (
       tester,
     ) async {
@@ -117,7 +144,9 @@ void main() {
       expect(tester.widget<TextField>(field).controller!.text, isEmpty);
       expect(tester.widget<TextField>(field).enabled, isTrue);
     });
+  });
 
+  group('quiz on-screen scoring', () {
     testWidgets('the right option scores and moves on', (tester) async {
       await openQuiz(tester);
       await tester.tap(inScreen(QuizScreen, find.text('Draw 10 questions')));
@@ -182,7 +211,9 @@ void main() {
       );
       expect(inScreen(QuizScreen, find.text('Score: 0')), findsOneWidget);
     });
+  });
 
+  group('quiz pool data', () {
     test('the pool is wide, self-consistent and covers every kind', () {
       expect(quizPool.length, greaterThan(200));
       expect(
@@ -231,7 +262,9 @@ void main() {
       };
       expect(draws.length, greaterThan(4));
     });
+  });
 
+  group('quiz level rules and typed matching', () {
     test('every level draws only what it is allowed to ask about', () {
       expect(quizPoolSizeFor(QuizLevel.hard), quizPool.length);
       expect(
@@ -243,21 +276,7 @@ void main() {
         lessThan(quizPoolSizeFor(QuizLevel.hard)),
       );
 
-      for (final level in QuizLevel.values) {
-        final round = quizRound(count: 10, seed: 11, level: level);
-        expect(round, hasLength(10), reason: level.name);
-        for (final question in round) {
-          expect(
-            question.tier,
-            lessThanOrEqualTo(level.topTier),
-            reason: '${level.name} - ${question.prompt}',
-          );
-          final answer = question.options[question.answerIndex];
-          if (level.isTyped) {
-            expect(isTypeable(answer), isTrue, reason: question.prompt);
-          }
-        }
-      }
+      expectEveryLevelDrawsOnlyWhatItMayAsk();
     });
 
     test('a typed answer is forgiven for case, octave and spelling', () {

@@ -46,25 +46,34 @@ class FretboardPainter extends CustomPainter {
     final size = Size(painted.width / zoom, painted.height / zoom);
     final boardTop = numbersHeight;
     final boardBottom = size.height - numbersHeight;
-    final lineColor = colors.onSurface.withValues(alpha: 0.45);
-    final stringPaint = Paint()
-      ..color = lineColor
+
+    _strings(canvas, size);
+    _frets(canvas, boardTop, boardBottom);
+    _inlays(canvas);
+    _fretNumbers(canvas, boardTop, boardBottom);
+    _positions(canvas);
+  }
+
+  /// The six open strings, drawn edge to edge.
+  void _strings(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = _lineColor
       ..strokeWidth = 1.4;
+
+    for (var s = 0; s < 6; s++) {
+      final y = stringY(s);
+      canvas.drawLine(Offset(labelWidth, y), Offset(size.width - 4, y), paint);
+    }
+  }
+
+  /// One vertical line per fret, the first one thick enough to read as a nut.
+  void _frets(Canvas canvas, double boardTop, double boardBottom) {
     final fretPaint = Paint()
-      ..color = lineColor
+      ..color = _lineColor
       ..strokeWidth = 1.4;
     final nutPaint = Paint()
       ..color = colors.onSurface
       ..strokeWidth = 5;
-
-    for (var s = 0; s < 6; s++) {
-      final y = stringY(s);
-      canvas.drawLine(
-        Offset(labelWidth, y),
-        Offset(size.width - 4, y),
-        stringPaint,
-      );
-    }
 
     for (var c = 0; c < columns; c++) {
       final x = labelWidth + c * cellWidth;
@@ -74,15 +83,12 @@ class FretboardPainter extends CustomPainter {
         c == 0 ? nutPaint : fretPaint,
       );
     }
+  }
 
-    _inlays(canvas);
-    _fretNumbers(canvas, boardTop, boardBottom);
+  Color get _lineColor => colors.onSurface.withValues(alpha: 0.45);
 
-    final dot = math.min(11.0, cellWidth * 0.36);
-    final bigDot = math.min(13.0, cellWidth * 0.42);
-    final scaleDot = math.min(11.5, cellWidth * 0.38);
-    final openDot = math.min(5.0, cellWidth * 0.17);
-
+  /// One dot, and its name, on every playable position.
+  void _positions(Canvas canvas) {
     for (var s = 0; s < 6; s++) {
       final y = stringY(s);
       _label(
@@ -96,48 +102,21 @@ class FretboardPainter extends CustomPainter {
 
       for (var c = 0; c < columns; c++) {
         final midi = tuning.openMidis[s] + c;
+        final state = _CellState.of(this, string: s, column: c, midi: midi);
         final centerX = columnX(c, cellWidth);
-        final isSelected =
-            selected != null &&
-            selected!.stringIndex == s &&
-            selected!.fret == c;
-        final inScale = scaleClasses.contains(midi % 12);
-        final isRoot = inScale && scaleRoot == midi % 12;
-        final dimmed = scaleRoot != null && !inScale;
 
         canvas.drawCircle(
           Offset(centerX, y),
-          c == 0
-              ? openDot
-              : isSelected || isRoot
-              ? bigDot
-              : inScale
-              ? scaleDot
-              : dimmed
-              ? 4.5
-              : dot,
-          Paint()
-            ..color = isSelected || isRoot
-                ? colors.primary
-                : inScale
-                ? colors.tertiary
-                : colors.surfaceContainerHighest.withValues(
-                    alpha: dimmed ? 0.35 : 1,
-                  ),
+          state.radius(cellWidth),
+          Paint()..color = state.dotColor(colors),
         );
 
-        if (c > 0 && (showNotes || inScale)) {
+        if (c > 0 && state.showName) {
           _label(
             canvas,
             PitchNames.of(midi),
             Offset(centerX, y),
-            color: isSelected || isRoot
-                ? colors.onPrimary
-                : inScale
-                ? colors.onTertiary
-                : dimmed
-                ? colors.onSurface.withValues(alpha: 0.3)
-                : colors.onSurface,
+            color: state.nameColor(colors),
             fontSize: 10,
           );
         }
@@ -221,4 +200,68 @@ class FretboardPainter extends CustomPainter {
       oldDelegate.fretsShown != fretsShown ||
       oldDelegate.scaleRoot != scaleRoot ||
       !setEquals(oldDelegate.scaleClasses, scaleClasses);
+}
+
+/// How one cell of the board looks, worked out once so the paint loops stay
+/// short: a plain scale note, a root, the selected note, or a note the
+/// highlighted scale leaves out.
+class _CellState {
+  final int column;
+  final bool isSelected;
+  final bool inScale;
+  final bool isRoot;
+  final bool dimmed;
+  final bool showName;
+
+  const _CellState({
+    required this.column,
+    required this.isSelected,
+    required this.inScale,
+    required this.isRoot,
+    required this.dimmed,
+    required this.showName,
+  });
+
+  factory _CellState.of(
+    FretboardPainter board, {
+    required int string,
+    required int column,
+    required int midi,
+  }) {
+    final isSelected =
+        board.selected != null &&
+        board.selected!.stringIndex == string &&
+        board.selected!.fret == column;
+    final inScale = board.scaleClasses.contains(midi % 12);
+
+    return _CellState(
+      column: column,
+      isSelected: isSelected,
+      inScale: inScale,
+      isRoot: inScale && board.scaleRoot == midi % 12,
+      dimmed: board.scaleRoot != null && !inScale,
+      showName: board.showNotes || inScale,
+    );
+  }
+
+  double radius(double cellWidth) {
+    if (column == 0) return math.min(5.0, cellWidth * 0.17);
+    if (isSelected || isRoot) return math.min(13.0, cellWidth * 0.42);
+    if (inScale) return math.min(11.5, cellWidth * 0.38);
+    if (dimmed) return 4.5;
+    return math.min(11.0, cellWidth * 0.36);
+  }
+
+  Color dotColor(ColorScheme colors) {
+    if (isSelected || isRoot) return colors.primary;
+    if (inScale) return colors.tertiary;
+    return colors.surfaceContainerHighest.withValues(alpha: dimmed ? 0.35 : 1);
+  }
+
+  Color nameColor(ColorScheme colors) {
+    if (isSelected || isRoot) return colors.onPrimary;
+    if (inScale) return colors.onTertiary;
+    if (dimmed) return colors.onSurface.withValues(alpha: 0.3);
+    return colors.onSurface;
+  }
 }

@@ -8,6 +8,57 @@ import 'package:projet_ecole/audio/click_voice.dart';
 import 'package:projet_ecole/audio/pluck_clip.dart';
 import 'package:projet_ecole/tuner/pitch_detector.dart';
 
+/// The loudest sample of a rendered buffer, which is how a level gets checked
+/// without anyone having to listen to it.
+double peak(List<double> samples) {
+  var highest = 0.0;
+  for (final sample in samples) {
+    highest = math.max(highest, sample.abs());
+  }
+  return highest;
+}
+
+/// One cut checked where it actually sits: a plain 16-bit mono pcm wav of the
+/// rate the loader asks for, small enough to ship with the page.
+void expectCutFormat(ClickVoice voice, String path, Uint8List bytes) {
+  final wav = ByteData.sublistView(bytes);
+
+  expect(
+    String.fromCharCodes(bytes.sublist(0, 4)),
+    'RIFF',
+    reason: voice.label,
+  );
+  expect(wav.getUint16(20, Endian.little), 1, reason: '$path: pcm');
+  expect(wav.getUint16(22, Endian.little), 1, reason: '$path: mono');
+  expect(wav.getUint32(24, Endian.little), 44100, reason: path);
+  expect(wav.getUint16(34, Endian.little), 16, reason: path);
+  expect(bytes.length, lessThan(150 * 1024), reason: path);
+}
+
+/// Seconds of audio behind a 44100 Hz mono 16-bit wav.
+double cutSeconds(Uint8List bytes) => (bytes.length - 44) / 2 / 44100;
+
+/// The loudest int16 sample of a cut, so a silent file cannot pass for one.
+int cutPeak(Uint8List bytes) {
+  final wav = ByteData.sublistView(bytes);
+  var highest = 0;
+  for (var i = 44; i + 1 < bytes.length; i += 2) {
+    highest = math.max(highest, wav.getInt16(i, Endian.little).abs());
+  }
+  return highest;
+}
+
+/// The loudest int16 sample of a window of a cut, counted in samples from the
+/// first one, so a decay can be measured against its own attack.
+int loudestIn(Uint8List bytes, int from, int to) {
+  final wav = ByteData.sublistView(bytes);
+  var highest = 0;
+  for (var i = from; i < to; i++) {
+    highest = math.max(highest, wav.getInt16(44 + i * 2, Endian.little).abs());
+  }
+  return highest;
+}
+
 void main() {
   group('pitch detection', () {
     test('a pure 110 Hz sine reads as 110 Hz', () {
@@ -36,14 +87,6 @@ void main() {
   });
 
   group('pluck synth', () {
-    double peak(List<double> samples) {
-      var highest = 0.0;
-      for (final sample in samples) {
-        highest = math.max(highest, sample.abs());
-      }
-      return highest;
-    }
-
     test('a single pluck has the requested length and a full signal', () {
       final samples = PluckClip.single(110, seconds: 0.5);
 
@@ -64,10 +107,7 @@ void main() {
         final samples = PluckClip.click(voice, accent: true);
         expect(samples, isNotEmpty, reason: voice.label);
 
-        var highest = 0.0;
-        for (final sample in samples) {
-          highest = math.max(highest, sample.abs());
-        }
+        final highest = peak(samples);
         expect(highest, greaterThan(0.5), reason: voice.label);
         expect(highest, lessThanOrEqualTo(1.0), reason: voice.label);
       }
@@ -78,8 +118,10 @@ void main() {
       for (final voice in borrowed) {
         expect(voice.rate, lessThan(1), reason: voice.label);
       }
-      for (final voice in ClickVoice.values) {
-        if (borrowed.contains(voice)) continue;
+      // Every other voice plays at the speed it was cut at.
+      for (final voice in ClickVoice.values.where(
+        (one) => !borrowed.contains(one),
+      )) {
         expect(voice.rate, 1, reason: voice.label);
       }
     });
@@ -102,7 +144,7 @@ void main() {
     });
   });
 
-  group('recorded clicks', () {
+  group('recorded click cuts', () {
     // Only the web layer plays these files, so the tests read the bytes
     // behind the paths instead.
     test('every sampled voice ships a short, audible pcm file', () {
@@ -120,37 +162,18 @@ void main() {
       final lengths = <ClickVoice, double>{};
       for (final entry in clickSamplePaths.entries) {
         final bytes = File(entry.value).readAsBytesSync();
-        final wav = ByteData.sublistView(bytes);
-
-        expect(
-          String.fromCharCodes(bytes.sublist(0, 4)),
-          'RIFF',
-          reason: entry.key.label,
-        );
-        expect(
-          wav.getUint16(20, Endian.little),
-          1,
-          reason: '${entry.value}: pcm',
-        );
-        expect(
-          wav.getUint16(22, Endian.little),
-          1,
-          reason: '${entry.value}: mono',
-        );
-        expect(wav.getUint32(24, Endian.little), 44100, reason: entry.value);
-        expect(wav.getUint16(34, Endian.little), 16, reason: entry.value);
-        expect(bytes.length, lessThan(150 * 1024), reason: entry.value);
+        expectCutFormat(entry.key, entry.value, bytes);
 
         // Tight enough that one beat does not hide the next, and the ride is
         // the one voice allowed to keep ringing.
-        lengths[entry.key] = (bytes.length - 44) / 2 / 44100;
+        lengths[entry.key] = cutSeconds(bytes);
         expect(lengths[entry.key], lessThan(1.2), reason: entry.value);
 
-        var peak = 0;
-        for (var i = 44; i + 1 < bytes.length; i += 2) {
-          peak = math.max(peak, wav.getInt16(i, Endian.little).abs());
-        }
-        expect(peak, greaterThan(8000), reason: '${entry.value}: silent');
+        expect(
+          cutPeak(bytes),
+          greaterThan(8000),
+          reason: '${entry.value}: silent',
+        );
       }
       expect(
         lengths[ClickVoice.cymbal],
@@ -189,27 +212,21 @@ void main() {
         clickSamplePaths[ClickVoice.cymbal],
       );
     });
+  });
 
+  group('recorded click decay and wiring', () {
     test('the closed hat keeps ringing after its attack', () {
       final bytes = File(clickSamplePaths[ClickVoice.hatClosed]!)
           .readAsBytesSync();
-      final wav = ByteData.sublistView(bytes);
       final samples = (bytes.length - 44) ~/ 2;
-      int loudness(int from, int to) {
-        var highest = 0;
-        for (var i = from; i < to; i++) {
-          highest = math.max(
-            highest,
-            wav.getInt16(44 + i * 2, Endian.little).abs(),
-          );
-        }
-        return highest;
-      }
 
-      final loudest = loudness(0, samples);
+      final loudest = loudestIn(bytes, 0, samples);
       // Two thirds of the way through the metal is still audible. A cut that
       // stopped at the click would read silent in the same window.
-      expect(loudness(samples * 2 ~/ 3, samples), greaterThan(loudest ~/ 20));
+      expect(
+        loudestIn(bytes, samples * 2 ~/ 3, samples),
+        greaterThan(loudest ~/ 20),
+      );
     });
 
     test('the pubspec carries the folder the loader reads', () {

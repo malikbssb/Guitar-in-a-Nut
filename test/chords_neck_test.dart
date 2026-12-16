@@ -7,16 +7,40 @@ import 'package:projet_ecole/widgets/chord_diagram.dart';
 
 import 'helpers.dart';
 
-void main() {
-  group('chords and neck', () {
-    Future<void> openChords(WidgetTester tester) async {
-      await pumpApp(tester);
-      await skipToTools(tester);
-      await openRail(tester);
-      await tester.tap(find.text('CHORDS / SCALES'));
-      await tester.pumpAndSettle();
-    }
+/// Straight to the chords page, which is where a shape is read up close.
+Future<void> openChords(WidgetTester tester) async {
+  await pumpApp(tester);
+  await skipToTools(tester);
+  await openRail(tester);
+  await tester.tap(find.text('CHORDS / SCALES'));
+  await tester.pumpAndSettle();
+}
 
+/// Tap one cell of the board. The thin string (1) is drawn on top and the
+/// low E (6) at the bottom, under a 20 px strip of fret numbers. [zoom] is
+/// the board's own scale, which multiplies every one of those units.
+Future<void> fretTap(
+  WidgetTester tester, {
+  required int string,
+  required int fret,
+  required int frets,
+  double zoom = 1,
+}) async {
+  final board = find.byKey(const Key('fretboard'));
+  final origin = tester.getTopLeft(board);
+  final cellWidth = (tester.getSize(board).width - 46 * zoom) / (frets + 1);
+  await tester.tapAt(
+    origin +
+        Offset(
+          46 * zoom + cellWidth * (fret + 0.5),
+          (20 + 40 * (string - 0.5)) * zoom,
+        ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('chords and neck: the chords page', () {
     testWidgets('a shape spells itself out when tapped', (tester) async {
       await openChords(tester);
 
@@ -78,7 +102,9 @@ void main() {
       expect(inScreen(TunerScreen, find.text('x')), findsOneWidget);
       expect(inScreen(TunerScreen, find.text('G')), findsWidgets);
     });
+  });
 
+  group('chords and neck: the fretboard', () {
     testWidgets('tapping the neck gives the note, its 5th and its octave', (
       tester,
     ) async {
@@ -111,7 +137,9 @@ void main() {
       expect(find.text('String 1 - fret 2'), findsOneWidget);
       expect(find.textContaining('F#4 - 370.0 Hz'), findsOneWidget);
     });
+  });
 
+  group('chords and neck: the scales', () {
     testWidgets('the scale switch lights the notes of one scale', (
       tester,
     ) async {
@@ -173,30 +201,7 @@ void main() {
     });
   });
 
-  group('neck display options', () {
-    /// Tap one cell of the board. The thin string (1) is drawn on top and the
-    /// low E (6) at the bottom, under a 20 px strip of fret numbers. [zoom] is
-    /// the board's own scale, which multiplies every one of those units.
-    Future<void> fretTap(
-      WidgetTester tester, {
-      required int string,
-      required int fret,
-      required int frets,
-      double zoom = 1,
-    }) async {
-      final board = find.byKey(const Key('fretboard'));
-      final origin = tester.getTopLeft(board);
-      final cellWidth = (tester.getSize(board).width - 46 * zoom) / (frets + 1);
-      await tester.tapAt(
-        origin +
-            Offset(
-              46 * zoom + cellWidth * (fret + 0.5),
-              (20 + 40 * (string - 0.5)) * zoom,
-            ),
-      );
-      await tester.pumpAndSettle();
-    }
-
+  group('neck display options: the fret count', () {
     testWidgets('the board stretches to 24 frets and folds back', (
       tester,
     ) async {
@@ -240,7 +245,9 @@ void main() {
         findsNothing,
       );
     });
+  });
 
+  group('neck display options: dots and zoom', () {
     testWidgets('the inlay dots can be switched off', (tester) async {
       await openSection(tester, 'NECK');
 

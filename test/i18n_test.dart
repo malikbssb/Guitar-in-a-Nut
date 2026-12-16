@@ -21,8 +21,8 @@ void main() {
 }
 
 Set<String> _translatedKeys() {
-  final source = File('lib/l10n/strings.dart').readAsStringSync();
-  const marker = 'const _fr = <String, String>{';
+  final source = File('lib/l10n/translations_fr.dart').readAsStringSync();
+  const marker = 'const frStrings = <String, String>{';
   final start = source.indexOf(marker);
   final body = source.substring(start + marker.length);
   final map = RegExp(r"'((?:[^'\\]|\\.)*)'\s*:").allMatches(body);

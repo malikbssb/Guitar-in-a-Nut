@@ -142,6 +142,20 @@ update public.profiles set role = 'admin' where username = 'Ana';
 
 The secret key is never in this repository and never in the bundle; it only ever belongs in the dashboard.
 
+## Hosting
+
+`flutter build web` produces files and nothing else, so the security headers a
+scanner looks for — HSTS, `X-Content-Type-Options`, `X-Frame-Options`,
+`Referrer-Policy` and a Content-Security-Policy — come from the host. `sws.toml`
+is that configuration for the static server the site runs on. It is ignored by
+the Flutter build; it only takes effect once it sits next to `Staticfile` at the
+root of the deployed branch.
+
+The policy is written around what the app actually fetches: CanvasKit's wasm and
+worker, the drum samples, the recorder's blob urls and one Supabase project.
+Framing is `SAMEORIGIN` rather than `DENY` so a classroom page can still embed
+the player, and HSTS carries no `includeSubDomains` because the host is shared.
+
 ## Project layout
 
 ```
@@ -169,6 +183,7 @@ lib/
 shots/                   screenshots used above
 supabase/
   schema.sql             the tables, the row policies and the grants: pasted once into the dashboard's SQL editor, and the whole of the server side
+sws.toml                 the response headers the host adds to the built site: see Hosting below
 test/                    widget tests, one file per area (models, audio, shell, tuner,
                          chords and neck, quiz, ear training, learn, metronome, drum
                          machine, accounts and statistics)

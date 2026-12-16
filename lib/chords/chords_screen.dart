@@ -51,18 +51,16 @@ class _ChordsScreenState extends State<ChordsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final scale = widget.scale;
+    final selected = widget.selected;
 
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
-          Text(
+          _heading(
+            context,
             L.t(context, 'Chords, sorted by key'),
-            style: theme.textTheme.titleMedium,
-          ),
-          Text(
             L.t(
               context,
               'A key is a family of notes, and only a handful of chords sit '
@@ -70,56 +68,26 @@ class _ChordsScreenState extends State<ChordsScreen> {
               'home chord, V is the one pulling back to it. Numbers are '
               'fingers, o means play the open string, x means keep it silent.',
             ),
-            style: theme.textTheme.bodySmall,
           ),
-          for (final group in chordGroups) ...[
-            const SizedBox(height: 24),
-            Text(L.t(context, group.name), style: theme.textTheme.titleSmall),
-            const SizedBox(height: 4),
-            Text(group.blurb, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(30),
-              ),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final entry in group.chords)
-                    _ChordTile(
-                      entry: entry,
-                      selected: widget.selected == entry.chord,
-                      onTap: () => _pickChord(entry.chord),
-                    ),
-                ],
-              ),
-            ),
-          ],
-          if (widget.selected != null) ...[
+          for (final group in chordGroups) _group(context, group),
+          if (selected != null) ...[
             const SizedBox(height: 16),
             _ChordDetail(
-              chord: widget.selected!,
+              chord: selected,
               tuning: widget.tuning,
               onOpenTuner: widget.onOpenTuner,
             ),
           ],
           const SizedBox(height: 28),
-          Text(
+          _heading(
+            context,
             L.t(context, 'Scales and modes'),
-            style: theme.textTheme.titleMedium,
-          ),
-          Text(
             L.t(
               context,
               'A scale is a set of notes you can play over a chord or a whole '
               'song. What matters on the neck is the gap in frets between two '
               'degrees. Tap a pattern to hear it.',
             ),
-            style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
           ScaleCard(
@@ -132,6 +100,54 @@ class _ChordsScreenState extends State<ChordsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// A section title with the one paragraph that makes it usable.
+  Widget _heading(BuildContext context, String title, String blurb) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: theme.textTheme.titleMedium),
+        Text(blurb, style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
+
+  Widget _group(BuildContext context, ChordGroup group) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 24),
+        Text(L.t(context, group.name), style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        Text(group.blurb, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(30),
+          ),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final entry in group.chords)
+                _ChordTile(
+                  entry: entry,
+                  selected: widget.selected == entry.chord,
+                  onTap: () => _pickChord(entry.chord),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -8,7 +8,7 @@ import 'package:projet_ecole/models/notes.dart';
 import 'helpers.dart';
 
 void main() {
-  group('scales and learn', () {
+  group('scales on the chords screen', () {
     testWidgets('a scale shows its fret pattern and can be heard', (
       tester,
     ) async {
@@ -71,7 +71,9 @@ void main() {
         findsOneWidget,
       );
     });
+  });
 
+  group('modes on the chords screen', () {
     testWidgets('a mode names its parent and a new root rewrites the notes', (
       tester,
     ) async {
@@ -103,7 +105,9 @@ void main() {
         findsOneWidget,
       );
     });
+  });
 
+  group('the learn tab', () {
     testWidgets('the learn tab opens a lesson and its sound buttons', (
       tester,
     ) async {

@@ -18,8 +18,90 @@ bool isTriad(Set<int> classes) {
   });
 }
 
+Set<int> pitchClasses(List<int> midis) => {for (final m in midis) m % 12};
+
+bool sameClasses(Set<int> a, Set<int> b) =>
+    a.length == b.length && a.containsAll(b);
+
+// The roots whose major triad is exactly the notes an open tuning rings.
+List<int> majorTriadRoots(Set<int> classes) => [
+  for (var root = 0; root < 12; root++)
+    if (sameClasses(classes, {
+      root,
+      (root + majorThird) % 12,
+      (root + perfectFifth) % 12,
+    }))
+      root,
+];
+
+List<int> openMidisByShort(String short) =>
+    tunings.firstWhere((tuning) => tuning.short == short).openMidis;
+
+// A tuning's six strings read low to high; pulled out so the per-tuning check
+// stays one level deep instead of a loop inside a loop.
+void expectSixDescendingStrings(String name, List<int> midis) {
+  for (var i = 1; i < 6; i++) {
+    expect(midis[i], greaterThan(midis[i - 1]), reason: name);
+  }
+}
+
+Set<int> soundingClasses(ChordShape chord) => {
+  for (final midi in chord.soundingMidis()) midi % 12,
+};
+
+// The library checks walk every group and then every shape inside it, so the
+// inner work lives here rather than as loops nested three deep in the test.
+void expectChordGroupEntry(KeyChord entry) {
+  expect(entry.degree, isNotEmpty, reason: entry.chord.name);
+  expect(allChords.map((chord) => chord.name), contains(entry.chord.name));
+}
+
+void expectChordGroupShape(ChordGroup group) {
+  expect(group.name, isNotEmpty);
+  expect(group.blurb, isNotEmpty);
+  expect(group.shapes, hasLength(group.chords.length));
+  expect(
+    group.shapes.map((chord) => chord.name).toSet(),
+    hasLength(group.chords.length),
+    reason: group.name,
+  );
+  for (final entry in group.chords) {
+    expectChordGroupEntry(entry);
+  }
+}
+
+void expectUniqueDegrees(ChordGroup group) {
+  final degrees = group.chords.map((entry) => entry.degree).toList();
+  if (degrees.toSet().length != degrees.length) {
+    expect(
+      group.name,
+      startsWith('Sus and add'),
+      reason: '${group.name} repeats a degree',
+    );
+  }
+}
+
+void expectDiatonicShapesAreTriads(ChordGroup group, List<String> numerals) {
+  final diatonic = group.chords
+      .where((entry) => numerals.contains(entry.degree))
+      .toList();
+  expect(diatonic.length, greaterThanOrEqualTo(4), reason: group.name);
+
+  for (final entry in diatonic) {
+    expect(
+      isTriad(soundingClasses(entry.chord)),
+      isTrue,
+      reason: '${group.name} - ${entry.chord.name}',
+    );
+  }
+
+  // Borrowed shapes are the ones allowed a note outside the key.
+  final plain = {for (final entry in diatonic) ...soundingClasses(entry.chord)};
+  expect(plain.length, lessThanOrEqualTo(7), reason: group.name);
+}
+
 void main() {
-  group('notes and intervals', () {
+  group('note names and frequency', () {
     test('A4 is 440 Hz and one octave up doubles it', () {
       expect(PitchNames.frequencyOf(69), closeTo(440.0, 0.001));
       expect(PitchNames.frequencyOf(69 + octave), closeTo(880.0, 0.001));
@@ -55,7 +137,9 @@ void main() {
       expect(intervalName(perfectFifth), 'perfect 5th');
       expect(intervalName(octave), 'octave');
     });
+  });
 
+  group('tunings', () {
     test('every tuning carries the short label shown on the tuner', () {
       expect(tunings.first.short, 'E standard');
       expect(tunings.length, greaterThanOrEqualTo(10));
@@ -65,13 +149,7 @@ void main() {
         expect(tuning.hint, isNotEmpty);
         expect(tuning.openMidis.length, 6);
         // Six descending strings, all inside a guitar's range.
-        for (var i = 1; i < 6; i++) {
-          expect(
-            tuning.openMidis[i],
-            greaterThan(tuning.openMidis[i - 1]),
-            reason: tuning.name,
-          );
-        }
+        expectSixDescendingStrings(tuning.name, tuning.openMidis);
         expect(tuning.openMidis.first, greaterThanOrEqualTo(33));
         expect(tuning.openMidis.last, lessThanOrEqualTo(69));
       }
@@ -89,43 +167,39 @@ void main() {
     test('the added tunings really are what they say', () {
       expect(chordByName('C').fretLine, 'x - 3 - 2 - 0 - 1 - 0');
 
-      List<int> open(String short) =>
-          tunings.firstWhere((tuning) => tuning.short == short).openMidis;
-
       // Drop tunings lower only the sixth string, one whole step at a time.
-      expect(open('E standard').first, 40);
-      expect(open('Drop D').first, 38);
-      expect(open('Drop C').first, 36);
-      expect(open('Eb standard').first, 39);
-      expect(open('Drop C').skip(1), open('D standard').skip(1));
-      expect(open('D standard'), [for (final m in open('E standard')) m - 2]);
+      expect(openMidisByShort('E standard').first, 40);
+      expect(openMidisByShort('Drop D').first, 38);
+      expect(openMidisByShort('Drop C').first, 36);
+      expect(openMidisByShort('Eb standard').first, 39);
+      expect(
+        openMidisByShort('Drop C').skip(1),
+        openMidisByShort('D standard').skip(1),
+      );
+      expect(openMidisByShort('D standard'), [
+        for (final m in openMidisByShort('E standard')) m - 2,
+      ]);
 
       // An open tuning spells one major triad with no fingers down. Dart
       // compares sets by identity, so the check has to be by content.
-      Set<int> classes(List<int> midis) => {for (final m in midis) m % 12};
-      bool same(Set<int> a, Set<int> b) =>
-          a.length == b.length && a.containsAll(b);
       for (final name in ['Open G', 'Open D', 'Open E', 'Open C']) {
-        final midis = classes(open(name));
-        final roots = [
-          for (var root = 0; root < 12; root++)
-            if (same(midis, {
-              root,
-              (root + majorThird) % 12,
-              (root + perfectFifth) % 12,
-            }))
-              root,
-        ];
-        expect(roots, hasLength(1), reason: name);
+        expect(
+          majorTriadRoots(pitchClasses(openMidisByShort(name))),
+          hasLength(1),
+          reason: name,
+        );
       }
 
       // DADGAD rings D - A - G - A - D: a suspended colour, not a triad.
-      expect(open('DADGAD'), [38, 45, 50, 55, 57, 62]);
-      expect(same(classes(open('DADGAD')), {2, 7, 9}), isTrue);
+      expect(openMidisByShort('DADGAD'), [38, 45, 50, 55, 57, 62]);
+      expect(
+        sameClasses(pitchClasses(openMidisByShort('DADGAD')), {2, 7, 9}),
+        isTrue,
+      );
     });
   });
 
-  group('chord shapes', () {
+  group('chord shape spelling', () {
     test('C major spells C E G C E over five strings', () {
       final c = commonChords.firstWhere((chord) => chord.name == 'C');
       expect(c.spelledNotes(), 'C E G C E');
@@ -149,7 +223,9 @@ void main() {
       expect(PitchNames.of(48 + perfectFifth), 'G');
       expect(PitchNames.of(40 + perfectFifth), 'B');
     });
+  });
 
+  group('chord library organization', () {
     test('the library is sorted by the key each shape fits', () {
       expect(allChords.length, greaterThanOrEqualTo(30));
       expect(commonChords.map((chord) => chord.name).toList(), [
@@ -169,65 +245,25 @@ void main() {
       );
 
       for (final group in chordGroups) {
-        expect(group.name, isNotEmpty);
-        expect(group.blurb, isNotEmpty);
-        expect(group.shapes, hasLength(group.chords.length));
-        expect(
-          group.shapes.map((chord) => chord.name).toSet(),
-          hasLength(group.chords.length),
-          reason: group.name,
-        );
-        for (final entry in group.chords) {
-          expect(entry.degree, isNotEmpty, reason: entry.chord.name);
-          expect(
-            allChords.map((chord) => chord.name),
-            contains(entry.chord.name),
-          );
-        }
+        expectChordGroupShape(group);
       }
 
       // A degree question needs one answer, so only the sus colours, which are
       // never quizzed by degree, may share a label inside one group.
       for (final group in chordGroups) {
-        final degrees = group.chords.map((entry) => entry.degree).toList();
-        if (degrees.toSet().length != degrees.length) {
-          expect(
-            group.name,
-            startsWith('Sus and add'),
-            reason: '${group.name} repeats a degree',
-          );
-        }
+        expectUniqueDegrees(group);
       }
     });
+  });
 
+  group('diatonic and key membership', () {
     test('the six diatonic shapes of a key are all triads', () {
       const numerals = ['I', 'ii', 'iii', 'IV', 'V', 'vi'];
 
       for (final group in chordGroups.where(
         (g) => g.name.startsWith('Key of'),
       )) {
-        final diatonic = group.chords
-            .where((entry) => numerals.contains(entry.degree))
-            .toList();
-        expect(diatonic.length, greaterThanOrEqualTo(4), reason: group.name);
-
-        for (final entry in diatonic) {
-          final classes = {
-            for (final midi in entry.chord.soundingMidis()) midi % 12,
-          };
-          expect(
-            isTriad(classes),
-            isTrue,
-            reason: '${group.name} - ${entry.chord.name}',
-          );
-        }
-
-        // Borrowed shapes are the ones allowed a note outside the key.
-        final plain = {
-          for (final entry in diatonic)
-            for (final midi in entry.chord.soundingMidis()) midi % 12,
-        };
-        expect(plain.length, lessThanOrEqualTo(7), reason: group.name);
+        expectDiatonicShapesAreTriads(group, numerals);
       }
     });
 

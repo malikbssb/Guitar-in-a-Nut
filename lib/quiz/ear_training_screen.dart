@@ -282,32 +282,7 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  L.f(context, 'Sound {i} of {n}', {
-                    'i': '${_index + 1}',
-                    'n': '${_questions.length}',
-                  }),
-                  style: theme.textTheme.labelLarge,
-                ),
-              ),
-              Text(
-                L.f(context, 'Score: {n}', {'n': '$_score'}),
-                style: theme.textTheme.labelLarge,
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${_roundLabel(context)} - ${L.t(context, question.kind)}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: _index / _questions.length),
+          _roundHeader(context),
           const SizedBox(height: 20),
           FilledButton.tonalIcon(
             onPressed: question.play,
@@ -333,33 +308,73 @@ class _EarTrainingScreenState extends State<EarTrainingScreen> {
               revealed: _answered,
               onPick: _pick,
             ),
-          if (_answered) ...[
-            AnswerReveal(
-              title: _isRight
-                  ? L.t(context, 'Correct')
-                  : L.f(context, 'Answer: {a}', {
-                      'a': question.options[question.answerIndex],
-                    }),
-              wrongReply: _typedReply != null && !_isRight
-                  ? _typedReply!.trim()
-                  : null,
-              explanation: question.explanation,
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _next,
-              child: Text(
-                L.t(
-                  context,
-                  _index + 1 == _questions.length
-                      ? 'See my score'
-                      : 'Next sound',
-                ),
-              ),
-            ),
-          ],
+          if (_answered) ..._reveal(context, question),
         ],
       ),
     );
+  }
+
+  /// Where the round stands, above the sound itself.
+  Widget _roundHeader(BuildContext context) {
+    final theme = Theme.of(context);
+    final question = _questions[_index];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                L.f(context, 'Sound {i} of {n}', {
+                  'i': '${_index + 1}',
+                  'n': '${_questions.length}',
+                }),
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
+            Text(
+              L.f(context, 'Score: {n}', {'n': '$_score'}),
+              style: theme.textTheme.labelLarge,
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${_roundLabel(context)} - ${L.t(context, question.kind)}',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(value: _index / _questions.length),
+      ],
+    );
+  }
+
+  List<Widget> _reveal(BuildContext context, EarQuestion question) {
+    return [
+      AnswerReveal(
+        title: _isRight
+            ? L.t(context, 'Correct')
+            : L.f(context, 'Answer: {a}', {
+                'a': question.options[question.answerIndex],
+              }),
+        wrongReply: _typedReply != null && !_isRight
+            ? _typedReply!.trim()
+            : null,
+        explanation: question.explanation,
+      ),
+      const SizedBox(height: 12),
+      FilledButton(
+        onPressed: _next,
+        child: Text(
+          L.t(
+            context,
+            _index + 1 == _questions.length ? 'See my score' : 'Next sound',
+          ),
+        ),
+      ),
+    ];
   }
 }
