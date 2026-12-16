@@ -17,6 +17,19 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!--
+    The policy travels in the document because the host cannot be asked for it:
+    Wasmer Edge builds this site through its static provider and ignores both
+    sws.toml and settings/config.toml, so no response header is ours to add.
+
+    `--no-web-resources-cdn` is part of the build for the same reason. Without
+    it Flutter fetches CanvasKit and Roboto from gstatic.com, and a policy that
+    only allows 'self' takes the page down before it paints.
+
+    frame-ancestors is left out: browsers ignore it inside a meta tag.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' blob: data: https://iwmaxpzmstztqppxtzik.supabase.co wss://iwmaxpzmstztqppxtzik.supabase.co; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-src 'self' blob:; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <meta name="description" content="Guitar in a Nut — tuner, recurring chords and a quiz, for total beginners.">

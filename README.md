@@ -113,10 +113,13 @@ The tuner asks for microphone access on first use.
 ```bash
 flutter analyze
 flutter test
-flutter build web --release
+flutter build web --release --no-web-resources-cdn
 ```
 
 The output of `flutter build web` is a static site that can be hosted anywhere.
+`--no-web-resources-cdn` keeps CanvasKit and its worker inside `build/web`
+instead of fetching them from gstatic.com, which is what lets the page ship a
+Content-Security-Policy that only allows its own origin.
 
 ## Shared database
 
@@ -144,17 +147,21 @@ The secret key is never in this repository and never in the bundle; it only ever
 
 ## Hosting
 
-`flutter build web` produces files and nothing else, so the security headers a
-scanner looks for — HSTS, `X-Content-Type-Options`, `X-Frame-Options`,
-`Referrer-Policy` and a Content-Security-Policy — come from the host. `sws.toml`
-is that configuration for the static server the site runs on. It is ignored by
-the Flutter build; it only takes effect once it sits next to `Staticfile` at the
-root of the deployed branch.
+`flutter build web` produces files and nothing else, so a scanner's security
+headers — HSTS, `X-Content-Type-Options`, `X-Frame-Options` — belong to the host.
+Wasmer Edge builds this site through its Git static provider, which writes its own
+manifest: `sws.toml` at the branch root, `settings/config.toml`, and the `[fs]`
+mounts with `-w /settings/config.toml` from Wasmer's CDN template all reached the
+branch on 2026-12-16 and changed nothing in the live replies. Those three headers
+would need `wasmer deploy` from the CLI instead of the Git flow.
 
-The policy is written around what the app actually fetches: CanvasKit's wasm and
-worker, the drum samples, the recorder's blob urls and one Supabase project.
-Framing is `SAMEORIGIN` rather than `DENY` so a classroom page can still embed
-the player, and HSTS carries no `includeSubDomains` because the host is shared.
+What the page does control is `web/index.html`, which carries the
+Content-Security-Policy and the referrer rule as meta tags the browser honours
+without any help from the host. The policy is written around what the app actually
+fetches: CanvasKit's wasm and worker, the drum samples, the recorder's blob urls
+and one Supabase project. `frame-ancestors` is left out because a browser ignores
+it inside a meta tag, and the build keeps `--no-web-resources-cdn` so a
+`'self'`-only policy does not block the engine before it paints.
 
 ## Project layout
 
@@ -183,7 +190,7 @@ lib/
 shots/                   screenshots used above
 supabase/
   schema.sql             the tables, the row policies and the grants: pasted once into the dashboard's SQL editor, and the whole of the server side
-sws.toml                 the response headers the host adds to the built site: see Hosting below
+sws.toml                 the header settings the host ignores: see Hosting below
 test/                    widget tests, one file per area (models, audio, shell, tuner,
                          chords and neck, quiz, ear training, learn, metronome, drum
                          machine, accounts and statistics)
