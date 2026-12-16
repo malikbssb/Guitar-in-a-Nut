@@ -27,8 +27,12 @@
     only allows 'self' takes the page down before it paints.
 
     frame-ancestors is left out: browsers ignore it inside a meta tag.
+
+    media-src keeps data: because a plucked string is encoded to a wav and handed
+    to an <audio> tag as a base64 data uri, not fetched - without it the guitar
+    goes silent while every other screen still works.
   -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' blob: data: https://iwmaxpzmstztqppxtzik.supabase.co wss://iwmaxpzmstztqppxtzik.supabase.co; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-src 'self' blob:; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' blob: data: https://iwmaxpzmstztqppxtzik.supabase.co wss://iwmaxpzmstztqppxtzik.supabase.co; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:; frame-src 'self' blob:; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
@@ -63,6 +67,6 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js?v=12161048" async></script>
+  <script src="flutter_bootstrap.js?v=12161230" async></script>
 </body>
 </html>
