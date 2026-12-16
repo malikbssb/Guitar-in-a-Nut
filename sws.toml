@@ -1,0 +1,25 @@
+# Response headers for the Wasmer Edge deploy of the built site.
+#
+# This is not read by `flutter build web`. It belongs at the root of the
+# `wasmer-deploy` branch, next to `Staticfile`, where the static web server
+# looks for it. Wasmer's own templates name the same file
+# `settings/config.toml`, so the deploy branch carries both spellings until a
+# live check says which one the Edge build actually reads.
+#
+# HSTS carries no `includeSubDomains`: the site lives on a host somebody else
+# owns, and the directive would reach every other *.wasmer.app.
+#
+# The framing rules are SAMEORIGIN rather than DENY because the app is meant
+# to be handed to a teacher, and a classroom page may well embed it.
+#
+# The policy is written for what the app actually loads: CanvasKit pulls its
+# wasm and runs a worker, the drum samples arrive through fetch, the recorder
+# hands back a blob, and the accounts talk to one Supabase project.
+
+[[advanced.headers]]
+source = "**"
+headers.Strict-Transport-Security = "max-age=31536000"
+headers.X-Content-Type-Options = "nosniff"
+headers.X-Frame-Options = "SAMEORIGIN"
+headers.Referrer-Policy = "strict-origin-when-cross-origin"
+headers.Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' blob: data: https://iwmaxpzmstztqppxtzik.supabase.co wss://iwmaxpzmstztqppxtzik.supabase.co; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; frame-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
